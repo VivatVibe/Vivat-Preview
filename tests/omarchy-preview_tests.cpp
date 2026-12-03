@@ -459,6 +459,12 @@ private slots:
         QVERIFY(logged.contains("ColorModel=Gray"));
         QVERIFY(logged.contains("MediaType=EPREMGLOSS"));
         QVERIFY(logged.contains("PrintQuality=High"));
+
+        // Verify friendly labels for Epson & Canon media type codes.
+        QCOMPARE(Backend::friendlyCupsValue("PLAIN_NORMAL"), QString("Plain Paper (Normal)"));
+        QCOMPARE(Backend::friendlyCupsValue("PMMATT_HIGH"), QString("Matte Photo (High)"));
+        QCOMPARE(Backend::friendlyCupsValue("PMPHOTO_HIGH"), QString("Photo Glossy (High)"));
+        QCOMPARE(Backend::friendlyCupsValue("ENV_HIGH"), QString("Envelope (High)"));
     }
 
     void remembersLastUsedSettingsAndManagesCustomPresets() {

@@ -13,7 +13,7 @@ Item {
 
     anchors.fill: parent
 
-    property bool moreOptionsExpanded: false
+    property bool moreOptionsExpanded: true
     property bool savingPreset: false
     property bool editingCustomPaper: false
     readonly property bool editingPageRange: pageRangeInput.activeFocus
@@ -1057,6 +1057,37 @@ Item {
                             }
                         }
 
+                        // Paper / Media Type (always visible right under Paper Size when printer supports it).
+                        ColumnLayout {
+                            visible: backend.mediaTypeOptions.length > 0
+                            Layout.fillWidth: true
+                            spacing: 5
+
+                            Text {
+                                text: qsTr("Media Type")
+                                color: "#b4b4c0"
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                            }
+
+                            ComboBox {
+                                id: mediaTypeCombo
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 36
+                                Material.roundedScale: Math.min(4, theme.radius)
+                                model: {
+                                    void translator.language
+                                    return backend.mediaTypeOptions.map(function(o) { return o.label })
+                                }
+                                currentIndex: sheet.optionIndex(backend.mediaTypeOptions, backend.mediaType)
+                                onModelChanged: currentIndex = sheet.optionIndex(backend.mediaTypeOptions, backend.mediaType)
+                                onActivated: function(idx) {
+                                    if (idx >= 0 && idx < backend.mediaTypeOptions.length)
+                                        backend.mediaType = backend.mediaTypeOptions[idx].value
+                                }
+                            }
+                        }
+
                         // Orientation.
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -1180,9 +1211,9 @@ Item {
                             }
                         }
 
-                        // Collapsible CUPS printer-specific options (Media Type, Quality, Duplex).
+                        // Collapsible CUPS printer-specific options (Quality, Duplex).
                         ColumnLayout {
-                            visible: backend.hasPrinterOptions
+                            visible: backend.qualityOptions.length > 0 || backend.duplexOptions.length > 0
                             Layout.fillWidth: true
                             Layout.topMargin: 2
                             spacing: 8
@@ -1229,30 +1260,6 @@ Item {
                                 spacing: 8
 
                                 ColumnLayout {
-                                    visible: backend.mediaTypeOptions.length > 0
-                                    Layout.fillWidth: true
-                                    spacing: 4
-
-                                    Text {
-                                        text: qsTr("Media Type")
-                                        color: "#9a9aa4"
-                                        font.pixelSize: 11
-                                    }
-
-                                    ComboBox {
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 34
-                                        Material.roundedScale: Math.min(4, theme.radius)
-                                        model: backend.mediaTypeOptions.map(function(o) { return o.label })
-                                        currentIndex: sheet.optionIndex(backend.mediaTypeOptions, backend.mediaType)
-                                        onActivated: function(idx) {
-                                            if (idx >= 0 && idx < backend.mediaTypeOptions.length)
-                                                backend.mediaType = backend.mediaTypeOptions[idx].value
-                                        }
-                                    }
-                                }
-
-                                ColumnLayout {
                                     visible: backend.qualityOptions.length > 0
                                     Layout.fillWidth: true
                                     spacing: 4
@@ -1267,8 +1274,12 @@ Item {
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 34
                                         Material.roundedScale: Math.min(4, theme.radius)
-                                        model: backend.qualityOptions.map(function(o) { return o.label })
+                                        model: {
+                                            void translator.language
+                                            return backend.qualityOptions.map(function(o) { return o.label })
+                                        }
                                         currentIndex: sheet.optionIndex(backend.qualityOptions, backend.printQuality)
+                                        onModelChanged: currentIndex = sheet.optionIndex(backend.qualityOptions, backend.printQuality)
                                         onActivated: function(idx) {
                                             if (idx >= 0 && idx < backend.qualityOptions.length)
                                                 backend.printQuality = backend.qualityOptions[idx].value
@@ -1291,8 +1302,12 @@ Item {
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 34
                                         Material.roundedScale: Math.min(4, theme.radius)
-                                        model: backend.duplexOptions.map(function(o) { return o.label })
+                                        model: {
+                                            void translator.language
+                                            return backend.duplexOptions.map(function(o) { return o.label })
+                                        }
                                         currentIndex: sheet.optionIndex(backend.duplexOptions, backend.duplex)
+                                        onModelChanged: currentIndex = sheet.optionIndex(backend.duplexOptions, backend.duplex)
                                         onActivated: function(idx) {
                                             if (idx >= 0 && idx < backend.duplexOptions.length)
                                                 backend.duplex = backend.duplexOptions[idx].value

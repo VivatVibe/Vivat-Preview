@@ -141,6 +141,8 @@ Backend::Backend(FilePicker *filePicker,
     });
 
     connect(&m_lpoptionsProcess, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
+        if (m_restartingLpoptions)
+            return;
         if (code != 0 || status != QProcess::NormalExit) {
             clearPrinterOptions();
             return;
@@ -149,7 +151,7 @@ Backend::Backend(FilePicker *filePicker,
         parseLpoptionsOutput(QString::fromUtf8(m_lpoptionsProcess.readAllStandardOutput()), parsed);
 
         m_mediaTypeOpt = pickOption(parsed, {"MediaType", "cupsMediaType", "InputSlot"});
-        m_qualityOpt = pickOption(parsed, {"PrintQuality", "cupsPrintQuality", "Quality", "OutputMode"});
+        m_qualityOpt = pickOption(parsed, {"PrintQuality", "cupsPrintQuality", "Quality", "OutputMode", "StpQuality"});
         m_duplexOpt = pickOption(parsed, {"Duplex", "sides", "EFDuplex"});
 
         m_printSettings.mediaTypeKey = m_mediaTypeOpt.key;
@@ -172,6 +174,8 @@ Backend::Backend(FilePicker *filePicker,
     });
 
     connect(&m_lpoptionsProcess, &QProcess::errorOccurred, this, [this] {
+        if (m_restartingLpoptions)
+            return;
         clearPrinterOptions();
     });
 
@@ -604,8 +608,10 @@ QVariantList Backend::mediaTypeOptions() const {
 }
 
 void Backend::setMediaType(const QString &value) {
-    if (value == m_printSettings.mediaTypeValue)
+    if (value == m_printSettings.mediaTypeValue && !m_printSettings.mediaTypeKey.isEmpty())
         return;
+    if (m_printSettings.mediaTypeKey.isEmpty() && !m_mediaTypeOpt.key.isEmpty())
+        m_printSettings.mediaTypeKey = m_mediaTypeOpt.key;
     m_printSettings.mediaTypeValue = value;
     persistLastUsed(true);
     emit printSettingsChanged();
@@ -616,8 +622,10 @@ QVariantList Backend::qualityOptions() const {
 }
 
 void Backend::setPrintQuality(const QString &value) {
-    if (value == m_printSettings.qualityValue)
+    if (value == m_printSettings.qualityValue && !m_printSettings.qualityKey.isEmpty())
         return;
+    if (m_printSettings.qualityKey.isEmpty() && !m_qualityOpt.key.isEmpty())
+        m_printSettings.qualityKey = m_qualityOpt.key;
     m_printSettings.qualityValue = value;
     persistLastUsed(true);
     emit printSettingsChanged();
@@ -628,8 +636,10 @@ QVariantList Backend::duplexOptions() const {
 }
 
 void Backend::setDuplex(const QString &value) {
-    if (value == m_printSettings.duplexValue)
+    if (value == m_printSettings.duplexValue && !m_printSettings.duplexKey.isEmpty())
         return;
+    if (m_printSettings.duplexKey.isEmpty() && !m_duplexOpt.key.isEmpty())
+        m_printSettings.duplexKey = m_duplexOpt.key;
     m_printSettings.duplexValue = value;
     persistLastUsed(true);
     emit printSettingsChanged();
@@ -2535,9 +2545,23 @@ void Backend::parseLpoptionsOutput(const QString &output, QHash<QString, CupsOpt
 QString Backend::friendlyCupsValue(const QString &value) {
     const QString lower = value.toLower();
     if (lower == "plain" || lower == "stationery") return tr("Plain Paper");
-    if (lower == "ematte" || lower == "matte" || lower == "photographic-matte") return tr("Matte Photo");
-    if (lower == "epremgloss" || lower == "glossy" || lower == "photographic-glossy") return tr("Premium Glossy");
+    if (lower == "plain_normal") return tr("Plain Paper (Normal)");
+    if (lower == "plain_high") return tr("Plain Paper (High)");
+    if (lower == "ematte" || lower == "matte" || lower == "photographic-matte" || lower == "photopapermatte") return tr("Matte Photo");
+    if (lower == "pmmatt_normal") return tr("Matte Photo (Normal)");
+    if (lower == "pmmatt_high") return tr("Matte Photo (High)");
+    if (lower == "epremgloss" || lower == "glossy" || lower == "glossypaper" || lower == "photographic-glossy") return tr("Premium Glossy");
+    if (lower == "pmphoto_draft") return tr("Photo Glossy (Draft)");
+    if (lower == "pmphoto_normal") return tr("Photo Glossy (Normal)");
+    if (lower == "pmphoto_high") return tr("Photo Glossy (High)");
+    if (lower == "photoplusgloss2") return tr("Photo Paper Plus Glossy II");
+    if (lower == "photoproplat") return tr("Photo Paper Pro Platinum");
+    if (lower == "photoprosemigloss") return tr("Photo Paper Semi-Gloss");
+    if (lower == "coated") return tr("Coated Paper");
+    if (lower == "tshirt") return tr("T-Shirt Transfer");
     if (lower == "envelope") return tr("Envelope");
+    if (lower == "env_normal") return tr("Envelope (Normal)");
+    if (lower == "env_high") return tr("Envelope (High)");
     if (lower == "draft") return tr("Draft");
     if (lower == "standard" || lower == "normal") return tr("Standard");
     if (lower == "high" || lower == "best" || lower == "photo") return tr("High");
@@ -2934,8 +2958,10 @@ void Backend::refreshPrinterOptions() {
         return;
     }
     if (m_lpoptionsProcess.state() != QProcess::NotRunning) {
+        m_restartingLpoptions = true;
         m_lpoptionsProcess.kill();
         m_lpoptionsProcess.waitForFinished(500);
+        m_restartingLpoptions = false;
     }
 
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();

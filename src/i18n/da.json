@@ -343,5 +343,14 @@
   "Place Text": "Placer tekst",
   "Placed Text": "Placeret tekst",
   "Add Styled Text": "Tilføj formateret tekst",
-  "Add Styled Text (Shift+T)": "Tilføj formateret tekst (Shift+T)"
+  "Add Styled Text (Shift+T)": "Tilføj formateret tekst (Shift+T)",
+  "Plain Paper (Normal)": "Almindeligt papir (Normal)",
+  "Plain Paper (High)": "Almindeligt papir (Høj)",
+  "Matte Photo (Normal)": "Mat fotopapir (Normal)",
+  "Matte Photo (High)": "Mat fotopapir (Høj)",
+  "Photo Glossy (Draft)": "Blankt fotopapir (Kladde)",
+  "Photo Glossy (Normal)": "Blankt fotopapir (Normal)",
+  "Photo Glossy (High)": "Blankt fotopapir (Høj)",
+  "Envelope (Normal)": "Konvolut (Normal)",
+  "Envelope (High)": "Konvolut (Høj)"
 }

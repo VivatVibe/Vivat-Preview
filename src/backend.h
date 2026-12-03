@@ -544,6 +544,7 @@ private:
 
     QProcess m_lpstatProcess;
     QProcess m_lpoptionsProcess;
+    bool m_restartingLpoptions = false;
     QProcess m_lpProcess;
     QString m_activeTempPdf;
     bool m_printBusy = false;
