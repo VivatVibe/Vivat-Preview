@@ -31,27 +31,27 @@ void printError(const QString &message, bool json) {
         printJson({{"ok", false}, {"error", message}}, true);
     } else {
         QTextStream err(stderr);
-        err << "omarchy-preview: " << message << '\n';
+        err << "vivat-preview: " << message << '\n';
     }
 }
 
 void printUsage() {
     QTextStream out(stdout);
     out << "Usage:\n"
-        << "  omarchy-preview [open] [file ...]               Open images or PDFs in the viewer\n"
-        << "  omarchy-preview printers [--json]               List CUPS printers\n"
-        << "  omarchy-preview presets [--json]                List print presets\n"
-        << "  omarchy-preview inspect <file> [--json]         Show image/PDF dimensions, pages, and EXIF\n"
-        << "  omarchy-preview search <pdf> <query> [--case-sensitive] [--pages <range>] [--json]\n"
+        << "  vivat-preview [open] [file ...]                 Open images, PDFs, or .vprev projects\n"
+        << "  vivat-preview printers [--json]                 List CUPS printers\n"
+        << "  vivat-preview presets [--json]                  List print presets\n"
+        << "  vivat-preview inspect <file> [--json]           Show image/PDF dimensions, pages, and EXIF\n"
+        << "  vivat-preview search <pdf> <query> [--case-sensitive] [--pages <range>] [--json]\n"
         << "                                                  Search text inside a PDF document\n"
-        << "  omarchy-preview text <pdf> [--pages <range>] [--json]\n"
+        << "  vivat-preview text <pdf> [--pages <range>] [--json]\n"
         << "                                                  Extract text from PDF pages\n"
-        << "  omarchy-preview outline <pdf> [--json]          List PDF table of contents (bookmarks)\n"
-        << "  omarchy-preview export <file ...> -o <out> [options] [--json]\n"
+        << "  vivat-preview outline <pdf> [--json]            List PDF table of contents (bookmarks)\n"
+        << "  vivat-preview export <file ...> -o <out> [options] [--json]\n"
         << "                                                  Export images/PDFs (PNG/JPG/WebP/TIFF/BMP/PDF)\n"
-        << "  omarchy-preview print <file ...> [--printer NAME] [--preset NAME] [--copies N] [options] [--json]\n"
+        << "  vivat-preview print <file ...> [--printer NAME] [--preset NAME] [--copies N] [options] [--json]\n"
         << "                                                  Print image(s) or PDF pages via CUPS\n"
-        << "  omarchy-preview skill install                   Install the Omarchy Preview agent skill\n"
+        << "  vivat-preview skill install                     Install the Vivat-Preview agent skill\n"
         << "\n"
         << "Edit & export options:\n"
         << "  --format png|jpg|webp|tiff|bmp|pdf   Output format (defaults from -o extension)\n"
@@ -320,7 +320,7 @@ int installSkill(bool json) {
     }
     const QByteArray data = bundled.readAll();
 
-    const QString destDir = QDir::homePath() + "/.agents/skills/omarchy-preview";
+    const QString destDir = QDir::homePath() + "/.agents/skills/vivat-preview";
     if (!QDir().mkpath(destDir)) {
         printError("Could not create " + destDir, json);
         return 1;
@@ -346,7 +346,7 @@ int installSkill(bool json) {
         printJson({{"ok", true}, {"path", destPath}});
     } else {
         QTextStream stream(stdout);
-        stream << "Installed Omarchy Preview skill to " << destPath << '\n';
+        stream << "Installed Vivat-Preview skill to " << destPath << '\n';
     }
     return 0;
 }
@@ -378,7 +378,7 @@ std::optional<int> run(const QStringList &arguments, QStringList &guiFiles) {
     }
     if (cmd == "--version" || cmd == "-v") {
         QTextStream out(stdout);
-        out << "omarchy-preview 0.8.0\n";
+        out << "vivat-preview 0.9.0\n";
         return 0;
     }
     if (cmd == "search") {
@@ -406,7 +406,7 @@ std::optional<int> run(const QStringList &arguments, QStringList &guiFiles) {
             }
         }
         if (pos.size() < 2) {
-            printError("Usage: omarchy-preview search <pdf> <query> [--case-sensitive] [--pages <range>] [--json]", json);
+            printError("Usage: vivat-preview search <pdf> <query> [--case-sensitive] [--pages <range>] [--json]", json);
             return 1;
         }
         const QString absPath = QFileInfo(pos.at(0)).absoluteFilePath();
@@ -481,7 +481,7 @@ std::optional<int> run(const QStringList &arguments, QStringList &guiFiles) {
             }
         }
         if (target.isEmpty()) {
-            printError("Usage: omarchy-preview text <pdf> [--pages <range>] [--json]", json);
+            printError("Usage: vivat-preview text <pdf> [--pages <range>] [--json]", json);
             return 1;
         }
         const QString absPath = QFileInfo(target).absoluteFilePath();
@@ -533,7 +533,7 @@ std::optional<int> run(const QStringList &arguments, QStringList &guiFiles) {
             }
         }
         if (target.isEmpty()) {
-            printError("Usage: omarchy-preview outline <pdf> [--json]", json);
+            printError("Usage: vivat-preview outline <pdf> [--json]", json);
             return 1;
         }
         const QString absPath = QFileInfo(target).absoluteFilePath();
@@ -646,7 +646,7 @@ std::optional<int> run(const QStringList &arguments, QStringList &guiFiles) {
         const bool json = rest.contains("--json");
         if (!rest.isEmpty() && rest.first() == "install")
             return installSkill(json);
-        printError("Usage: omarchy-preview skill install", json);
+        printError("Usage: vivat-preview skill install", json);
         return 1;
     }
     if (cmd == "presets") {
@@ -830,7 +830,7 @@ std::optional<int> run(const QStringList &arguments, QStringList &guiFiles) {
         const bool repeatSingle = images.size() == 1;
         const QVector<QVector<QImage>> pages = PrintRenderer::paginateImages(images, PrintRenderer::effectivePerPage(opts.print), repeatSingle);
         const QString tempPdf = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
-                                    .filePath("omarchy-preview-cli-" + QUuid::createUuid().toString(QUuid::Id128) + ".pdf");
+                                    .filePath("vivat-preview-cli-" + QUuid::createUuid().toString(QUuid::Id128) + ".pdf");
         QString exportError;
         if (!PrintRenderer::exportPdf(tempPdf, pages, opts.print, &exportError, true)) {
             printError(exportError, opts.json);

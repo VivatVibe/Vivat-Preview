@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
-import OmarchyPreview 1.0
+import VivatPreview 1.0
 
 ApplicationWindow {
     id: win
@@ -11,7 +11,7 @@ ApplicationWindow {
     minimumWidth: 740
     minimumHeight: 500
     visible: true
-    title: backend.hasImage ? (backend.hasUnsavedEdits ? "• " : "") + backend.fileName + " — Omarchy Preview" : "Omarchy Preview"
+    title: backend.hasImage ? (backend.hasUnsavedEdits ? "• " : "") + backend.fileName + " — Vivat-Preview" : "Vivat-Preview"
     color: "#0e0e10"
 
     Material.theme: Material.Dark
@@ -306,7 +306,8 @@ ApplicationWindow {
     Shortcut { sequences: [StandardKey.Print, "P"]; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && !win.resizeVisible && !win.exportVisible && !win.typingText; onActivated: { if (win.printVisible) win.printVisible = false; else win.openPrintSheet() } }
     Shortcut { sequences: ["Return", "Enter"]; context: Qt.ApplicationShortcut; enabled: win.printVisible && !printSheet.savingPreset && !printSheet.editingCustomPaper && !printSheet.editingPageRange && backend.pageRangeValid && !backend.printBusy && backend.printer.length > 0; onActivated: { backend.printCurrent(); win.printVisible = false } }
     Shortcut { sequences: [StandardKey.Open, "O"]; context: Qt.ApplicationShortcut; enabled: !win.modalOpen && !win.typingText; onActivated: backend.openFileDialog() }
-    Shortcut { sequences: [StandardKey.Save]; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.helpVisible && !win.resizeVisible; onActivated: backend.savePdfDialog() }
+    Shortcut { sequences: [StandardKey.Save]; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.helpVisible && !win.resizeVisible && !win.typingText; onActivated: backend.save() }
+    Shortcut { sequence: "Ctrl+Alt+S"; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: backend.saveProjectDialog() }
     Shortcut { sequences: ["Ctrl+Shift+S", "E"]; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: win.openExportSheet() }
     Shortcut { sequence: "Ctrl+Shift+R"; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: { win.closeAllModals(); win.resizeVisible = true } }
     Shortcut { sequence: "Ctrl+Shift+C"; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: { win.inspectorVisible = false; win.closeTextTool(); win.colorVisible = !win.colorVisible } }
@@ -442,7 +443,7 @@ ApplicationWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: qsTr("Drop an image or PDF to preview & print")
+                                    text: qsTr("Drop an image, PDF, or .vprev project")
                                     color: "#f4f4f6"
                                     font.pixelSize: 16
                                     font.weight: Font.DemiBold
@@ -1294,13 +1295,37 @@ ApplicationWindow {
                         spacing: 1
                         visible: backend.hasImage
 
-                        Text {
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: (backend.hasUnsavedEdits ? "• " : "") + backend.fileName
-                            color: "#f0f0f4"
-                            font.pixelSize: 13
-                            font.weight: Font.Medium
-                            elide: Text.ElideMiddle
+                            spacing: 6
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: (backend.hasUnsavedEdits ? "• " : "") + backend.fileName
+                                color: "#f0f0f4"
+                                font.pixelSize: 13
+                                font.weight: Font.Medium
+                                elide: Text.ElideMiddle
+                            }
+
+                            Rectangle {
+                                visible: backend.isProjectMode
+                                implicitWidth: projBadgeLbl.implicitWidth + 10
+                                implicitHeight: 16
+                                radius: Math.min(3, theme.radius)
+                                color: "#222230"
+                                border.color: theme.accent
+                                border.width: 1
+
+                                Text {
+                                    id: projBadgeLbl
+                                    anchors.centerIn: parent
+                                    text: ".vprev"
+                                    color: theme.accent
+                                    font.pixelSize: 9
+                                    font.weight: Font.DemiBold
+                                }
+                            }
                         }
 
                         Text {
@@ -1507,7 +1532,64 @@ ApplicationWindow {
                         }
                     }
 
-                    // Right: Export + Primary Print + Help.
+                    // Right: Save + Project + Export + Primary Print + Help.
+                    Button {
+                        id: toolbarSaveBtn
+                        visible: backend.hasImage
+                        Material.roundedScale: Math.min(4, theme.radius)
+                        implicitHeight: 34
+                        leftPadding: 11
+                        rightPadding: 11
+                        text: qsTr("Save")
+                        ToolTip.visible: hovered
+                        ToolTip.text: backend.isProjectMode
+                                      ? qsTr("Save Project (Ctrl+S)")
+                                      : (backend.isPdfMode ? qsTr("Save as PDF (Ctrl+S)") : qsTr("Save Image (Ctrl+S)"))
+                        contentItem: Text {
+                            text: toolbarSaveBtn.text
+                            color: backend.hasUnsavedEdits ? theme.accent : "#e2e2ec"
+                            font.pixelSize: 12
+                            font.weight: backend.hasUnsavedEdits ? Font.DemiBold : Font.Medium
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        background: Rectangle {
+                            radius: Math.min(4, theme.radius)
+                            color: toolbarSaveBtn.hovered ? "#25252f" : "#1b1b22"
+                            border.color: backend.hasUnsavedEdits ? theme.accent : "#32323c"
+                            border.width: 1
+                        }
+                        onClicked: backend.save()
+                    }
+
+                    Button {
+                        id: toolbarProjectBtn
+                        visible: backend.hasImage
+                        Material.roundedScale: Math.min(4, theme.radius)
+                        implicitHeight: 34
+                        leftPadding: 9
+                        rightPadding: 9
+                        text: ".vprev"
+                        ToolTip.visible: hovered
+                        ToolTip.text: qsTr("Save Editable Project (.vprev) (Ctrl+Alt+S)")
+                        contentItem: Text {
+                            text: toolbarProjectBtn.text
+                            color: backend.isProjectMode ? theme.accent : "#c4c4d2"
+                            font.pixelSize: 11
+                            font.family: "monospace"
+                            font.weight: Font.DemiBold
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        background: Rectangle {
+                            radius: Math.min(4, theme.radius)
+                            color: toolbarProjectBtn.hovered ? "#25252f" : "#1b1b22"
+                            border.color: backend.isProjectMode ? theme.accent : "#32323c"
+                            border.width: 1
+                        }
+                        onClicked: backend.saveProjectDialog()
+                    }
+
                     Button {
                         id: toolbarExportBtn
                         visible: backend.hasImage
@@ -1604,7 +1686,15 @@ ApplicationWindow {
         QuitConfirmOverlay {
             visible: win.quitConfirmVisible
             onCancelRequested: win.quitConfirmVisible = false
-            onExportRequested: win.openExportSheet()
+            onSaveRequested: {
+                win.quitConfirmVisible = false
+                if (backend.save() && !backend.hasUnsavedEdits)
+                    Qt.quit()
+            }
+            onSaveProjectRequested: {
+                win.quitConfirmVisible = false
+                backend.saveProjectDialog()
+            }
             onDiscardQuitRequested: Qt.quit()
         }
 

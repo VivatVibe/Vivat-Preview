@@ -23,6 +23,7 @@
 #include "pdfdocument.h"
 #include "presetstore.h"
 #include "printrenderer.h"
+#include "projectfile.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -821,8 +822,8 @@ private slots:
         Backend backend(nullptr, "/nonexistent-lpstat", "/nonexistent-lp", "/nonexistent-lpoptions", dir.filePath("presets.json"));
         QVERIFY(backend.openFiles({imgPath}));
 
-        qmlRegisterType<PrintPreviewItem>("OmarchyPreview", 1, 0, "PrintPreview");
-        qmlRegisterType<MarkupDraftItem>("OmarchyPreview", 1, 0, "MarkupDraft");
+        qmlRegisterType<PrintPreviewItem>("VivatPreview", 1, 0, "PrintPreview");
+        qmlRegisterType<MarkupDraftItem>("VivatPreview", 1, 0, "MarkupDraft");
 
         QQmlApplicationEngine engine;
         QList<QQmlError> warnings;
@@ -839,6 +840,94 @@ private slots:
         for (const QQmlError &w : warnings)
             qWarning() << "QML warning:" << w.toString();
         QVERIFY2(warnings.isEmpty(), "Main.qml loaded with QML warnings");
+    }
+
+    void hybridSaveAndPortableVprevProjectRoundTrip() {
+        QTemporaryDir dir;
+        const QString srcImg = makeImage(dir.path(), "poster.png", 640, 420, QColor("#204060"));
+        const QString projectPath = dir.filePath("poster.vprev");
+        const QString thaiText = QString::fromUtf8("สวัสดี Vivat-Preview\nทดสอบโปรเจกต์ .vprev");
+
+        QImage cleanBackground;
+        {
+            Backend b(nullptr, "/nonexistent-lpstat", "/nonexistent-lp", "/nonexistent-lpoptions", dir.filePath("presets.json"));
+            QVERIFY(b.openFiles({srcImg}));
+            cleanBackground = b.displayImage();
+
+            QVariantMap textProps;
+            textProps.insert("x", 0.5);
+            textProps.insert("y", 0.5);
+            textProps.insert("text", thaiText);
+            textProps.insert("fontFamily", b.defaultThaiFont());
+            textProps.insert("fontSize", 56);
+            textProps.insert("bold", true);
+            textProps.insert("align", "center");
+            textProps.insert("backgroundStyle", "outline");
+            textProps.insert("color", "#ffd60a");
+            QCOMPARE(b.addRichTextAnnotation(textProps), 0);
+            QVERIFY(b.hasUnsavedEdits());
+
+            QVERIFY(b.saveProjectTo(projectPath));
+            QVERIFY(b.isProjectMode());
+            QCOMPARE(b.fileName(), QString("poster.vprev"));
+            QVERIFY(!b.hasUnsavedEdits());
+            QVERIFY(readFile(projectPath).startsWith("PK\x03\x04"));
+        }
+
+        // Remove original image to prove .vprev is 100% self-contained & portable across machines.
+        QVERIFY(QFile::remove(srcImg));
+        QVERIFY(!QFileInfo::exists(srcImg));
+
+        // Reopen .vprev in a fresh Backend instance and edit/delete the Thai text annotation.
+        {
+            Backend b2(nullptr, "/nonexistent-lpstat", "/nonexistent-lp", "/nonexistent-lpoptions", dir.filePath("presets.json"));
+            QVERIFY(b2.openFiles({projectPath}));
+            QVERIFY(b2.isProjectMode());
+            QCOMPARE(b2.fileName(), QString("poster.vprev"));
+            QVERIFY(!b2.hasUnsavedEdits());
+            QCOMPARE(b2.annotationCount(), 1);
+            QCOMPARE(b2.hitTestTextAnnotation(0.5, 0.5), 0);
+
+            const QVariantMap restored = b2.annotationProperties(0);
+            QCOMPARE(restored.value("text").toString(), thaiText);
+            QCOMPARE(restored.value("bold").toBool(), true);
+            QCOMPARE(restored.value("backgroundStyle").toString(), QString("outline"));
+
+            // Edit text -> dirty; undo back to saved state -> clean again!
+            QVariantMap updated = restored;
+            updated.insert("text", QString::fromUtf8("ข้อความแก้ไขใหม่"));
+            QVERIFY(b2.updateTextAnnotation(0, updated));
+            QVERIFY(b2.hasUnsavedEdits());
+            b2.undo();
+            QVERIFY(!b2.hasUnsavedEdits());
+
+            // Deleting the text annotation restores the exact clean background pixels!
+            QVERIFY(b2.deleteAnnotation(0));
+            QCOMPARE(b2.annotationCount(), 0);
+            QCOMPARE(b2.displayImage(), cleanBackground);
+            QVERIFY(b2.hasUnsavedEdits());
+
+            // Ctrl+S (save()) updates the .vprev project directly.
+            QVERIFY(b2.save());
+            QVERIFY(!b2.hasUnsavedEdits());
+        }
+
+        // Verify Hybrid Save on a regular PNG saves atomically in place.
+        const QString directPng = makeImage(dir.path(), "direct.png", 320, 200, Qt::white);
+        {
+            Backend b3(nullptr, "/nonexistent-lpstat", "/nonexistent-lp", "/nonexistent-lpoptions", dir.filePath("presets.json"));
+            QVERIFY(b3.openFiles({directPng}));
+            b3.addTextAnnotation(0.5, 0.5, "Saved Direct", QColor("#ff453a"), "m");
+            QVERIFY(b3.hasUnsavedEdits());
+            QVERIFY(b3.save());
+            QVERIFY(!b3.hasUnsavedEdits());
+            QVERIFY(b3.statusMessage().contains("direct.png"));
+        }
+        QImage reloaded(directPng);
+        QVERIFY(!reloaded.isNull());
+        QImage blank(320, 200, QImage::Format_ARGB32);
+        blank.fill(Qt::white);
+        QVERIFY(reloaded.convertToFormat(QImage::Format_ARGB32) != blank);
     }
 
     void inspectorReadsMetadataAndJpegExif() {
@@ -1420,4 +1509,4 @@ private:
 };
 
 QTEST_MAIN(PreviewTests)
-#include "omarchy-preview_tests.moc"
+#include "vivat-preview_tests.moc"

@@ -14,7 +14,8 @@ Item {
     readonly property var shortcuts: [
         { key: "Space / Ctrl+P", label: qsTr("Open Print Sheet") },
         { key: "Enter", label: qsTr("Print (inside Print Sheet)") },
-        { key: "Ctrl+S", label: qsTr("Save as PDF") },
+        { key: "Ctrl+S", label: qsTr("Save (Image / .vprev / PDF)") },
+        { key: "Ctrl+Alt+S", label: qsTr("Save Editable Project (.vprev)") },
         { key: "E / Ctrl+Shift+S", label: qsTr("Export / Convert Format") },
         { key: "O / Ctrl+O", label: qsTr("Open Image or PDF") },
         { key: "Tab", label: qsTr("Toggle Thumbnail Sidebar") },

@@ -215,5 +215,13 @@
   "Right to Left, Top to Bottom": "Rechts nach links, oben nach unten",
   "Cut Guides": "Schnittlinien",
   "Border": "Rahmen",
-  "Gap": "Abstand"
+  "Gap": "Abstand",
+  "Drop an image, PDF, or .vprev project": "Bild, PDF oder .vprev-Projekt hier ablegen",
+  "Save Project": "Projekt speichern",
+  "Save Editable Project (.vprev)": "Bearbeitbares Projekt speichern (.vprev)",
+  "Save (Image / .vprev / PDF)": "Speichern (Bild / .vprev / PDF)",
+  "Save .vprev": ".vprev speichern",
+  "Save .vprev Project…": "Als .vprev-Projekt speichern…",
+  "Saved %1": "%1 gespeichert",
+  "Saved project %1": "Projekt %1 gespeichert"
 }

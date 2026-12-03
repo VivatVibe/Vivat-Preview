@@ -4,8 +4,8 @@
 #include <QString>
 #include <QVariantMap>
 
-// File metadata, JPEG EXIF, and PDF document metadata reader powering Omarchy Preview's
-// macOS Preview-style Inspector HUD and `omarchy-preview inspect` CLI command.
+// File metadata, JPEG EXIF, and PDF document metadata reader powering Vivat-Preview's
+// macOS Preview-style Inspector HUD and `vivat-preview inspect` CLI command.
 namespace Inspector {
 
 QVariantMap readMetadata(const QString &filePath,

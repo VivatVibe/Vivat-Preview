@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Vivat-Preview
+Name[th]=Vivat-Preview
+Name[da]=Vivat-Preview
+Name[ar]=Vivat-Preview
+Name[de]=Vivat-Preview
+Name[fr]=Vivat-Preview
+Name[ja]=Vivat-Preview
+Comment=Preview images, PDFs & editable .vprev projects and print effortlessly
+Comment[th]=ดูตัวอย่าง แก้ไขข้อความ และสั่งพิมพ์รูปภาพ PDF และโปรเจกต์ .vprev ได้ง่าย
+Comment[da]=Vis og rediger billeder, PDF'er og .vprev-projekter og udskriv dem nemt
+Comment[ar]=معاينة وتعديل الصور وملفات PDF ومشاريع .vprev وطباعتها بسهولة
+Comment[de]=Bilder, PDFs und .vprev-Projekte anzeigen, bearbeiten und einfach drucken
+Comment[fr]=Afficher, annoter et imprimer images, PDF et projets .vprev facilement
+Comment[ja]=画像・PDF・.vprevプロジェクトをプレビュー、編集して簡単に印刷
+Exec=vivat-preview %F
+Icon=vivat-preview
+Terminal=false
+Categories=Graphics;Viewer;Office;Utility;
+MimeType=image/png;image/jpeg;image/webp;image/bmp;image/gif;image/tiff;image/svg+xml;application/pdf;application/x-vivat-preview;
+StartupWMClass=vivat-preview

@@ -1,7 +1,8 @@
 QT += core gui qml quick quickcontrols2 testlib dbus
 CONFIG += c++17 testcase link_pkgconfig
 PKGCONFIG += poppler-qt6
-TARGET = omarchy-preview_tests
+LIBS += -lz
+TARGET = vivat-preview_tests
 TEMPLATE = app
 
 INCLUDEPATH += ../src
@@ -16,11 +17,12 @@ HEADERS += \
     ../src/pdfdocument.h \
     ../src/presetstore.h \
     ../src/printrenderer.h \
+    ../src/projectfile.h \
     ../src/theme.h \
     ../src/translator.h
 
 SOURCES += \
-    omarchy-preview_tests.cpp \
+    vivat-preview_tests.cpp \
     ../src/backend.cpp \
     ../src/cli.cpp \
     ../src/imageops.cpp \
@@ -29,6 +31,7 @@ SOURCES += \
     ../src/pdfdocument.cpp \
     ../src/presetstore.cpp \
     ../src/printrenderer.cpp \
+    ../src/projectfile.cpp \
     ../src/theme.cpp \
     ../src/translator.cpp
 

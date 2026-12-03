@@ -203,5 +203,13 @@
   "Right to Left, Top to Bottom": "右から左、上から下",
   "Cut Guides": "カット線",
   "Border": "枠線",
-  "Gap": "間隔"
+  "Gap": "間隔",
+  "Drop an image, PDF, or .vprev project": "画像、PDF、または .vprev プロジェクトをドロップ",
+  "Save Project": "プロジェクトを保存",
+  "Save Editable Project (.vprev)": "編集可能なプロジェクトを保存 (.vprev)",
+  "Save (Image / .vprev / PDF)": "保存 (画像 / .vprev / PDF)",
+  "Save .vprev": ".vprev を保存",
+  "Save .vprev Project…": ".vprev プロジェクトとして保存…",
+  "Saved %1": "%1 を保存しました",
+  "Saved project %1": "プロジェクト %1 を保存しました"
 }

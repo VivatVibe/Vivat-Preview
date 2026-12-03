@@ -245,5 +245,13 @@
   "Right to Left, Top to Bottom": "من اليمين لليسار، من الأعلى للأسفل",
   "Cut Guides": "خطوط القص",
   "Border": "إطار",
-  "Gap": "المسافة"
+  "Gap": "المسافة",
+  "Drop an image, PDF, or .vprev project": "أفلت صورة أو ملف PDF أو مشروع .vprev",
+  "Save Project": "حفظ المشروع",
+  "Save Editable Project (.vprev)": "حفظ مشروع قابل للتعديل (.vprev)",
+  "Save (Image / .vprev / PDF)": "حفظ (صورة / .vprev / PDF)",
+  "Save .vprev": "حفظ .vprev",
+  "Save .vprev Project…": "حفظ كمشروع .vprev…",
+  "Saved %1": "تم حفظ %1",
+  "Saved project %1": "تم حفظ المشروع %1"
 }

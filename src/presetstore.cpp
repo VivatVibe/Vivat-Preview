@@ -14,7 +14,16 @@ namespace {
 
 QString defaultStorePath() {
     const QString cfg = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation);
-    return QDir(cfg.isEmpty() ? QDir::homePath() + "/.config" : cfg).filePath("omarchy-preview/presets.json");
+    const QDir base(cfg.isEmpty() ? QDir::homePath() + "/.config" : cfg);
+    const QString nextPath = base.filePath("vivat-preview/presets.json");
+    const QString legacyPath = base.filePath("omarchy-preview/presets.json");
+    // Preserve existing user presets, custom paper sizes, and printer memory
+    // transparently when upgrading from omarchy-preview.
+    if (!QFileInfo::exists(nextPath) && QFileInfo::exists(legacyPath)) {
+        QDir().mkpath(QFileInfo(nextPath).absolutePath());
+        QFile::copy(legacyPath, nextPath);
+    }
+    return nextPath;
 }
 
 QString slugify(const QString &name) {

@@ -3,12 +3,13 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 
-// Confirmation dialog shown when pressing Q with unexported edits.
+// Confirmation dialog shown when pressing Q with unsaved edits.
 Item {
     id: dialog
 
     signal cancelRequested()
-    signal exportRequested()
+    signal saveRequested()
+    signal saveProjectRequested()
     signal discardQuitRequested()
 
     anchors.fill: parent
@@ -24,7 +25,7 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 48, 420)
+        width: Math.min(parent.width - 48, 480)
         height: contentCol.implicitHeight + 40
         radius: theme.radius
         color: "#18181d"
@@ -51,7 +52,7 @@ Item {
 
             Text {
                 Layout.fillWidth: true
-                text: qsTr("You have unexported edits on this image. Export a copy before quitting, or discard your changes?")
+                text: qsTr("You have unsaved edits. Save your file, save an editable .vprev project, or discard your changes?")
                 color: "#b8b8c4"
                 font.pixelSize: 13
                 wrapMode: Text.WordWrap
@@ -66,13 +67,13 @@ Item {
                     id: discardBtn
                     Material.roundedScale: Math.min(4, theme.radius)
                     implicitHeight: 36
-                    leftPadding: 14
-                    rightPadding: 14
+                    leftPadding: 12
+                    rightPadding: 12
                     text: qsTr("Discard & Quit")
                     contentItem: Text {
                         text: discardBtn.text
                         color: "#ff9ea8"
-                        font.pixelSize: 13
+                        font.pixelSize: 12
                         font.weight: Font.Medium
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -92,13 +93,13 @@ Item {
                     id: stayBtn
                     Material.roundedScale: Math.min(4, theme.radius)
                     implicitHeight: 36
-                    leftPadding: 12
-                    rightPadding: 12
+                    leftPadding: 10
+                    rightPadding: 10
                     text: qsTr("Cancel")
                     contentItem: Text {
                         text: stayBtn.text
                         color: "#c8c8d2"
-                        font.pixelSize: 13
+                        font.pixelSize: 12
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -110,16 +111,40 @@ Item {
                 }
 
                 Button {
-                    id: expFirstBtn
+                    id: projBtn
+                    Material.roundedScale: Math.min(4, theme.radius)
+                    implicitHeight: 36
+                    leftPadding: 12
+                    rightPadding: 12
+                    text: qsTr("Save .vprev")
+                    contentItem: Text {
+                        text: projBtn.text
+                        color: theme.accent
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    background: Rectangle {
+                        radius: Math.min(4, theme.radius)
+                        color: projBtn.hovered ? "#262632" : "#15151d"
+                        border.color: theme.accent
+                        border.width: 1
+                    }
+                    onClicked: dialog.saveProjectRequested()
+                }
+
+                Button {
+                    id: saveNowBtn
                     Material.roundedScale: Math.min(4, theme.radius)
                     implicitHeight: 36
                     leftPadding: 16
                     rightPadding: 16
-                    text: qsTr("Export…")
+                    text: qsTr("Save")
                     contentItem: Text {
-                        text: expFirstBtn.text
+                        text: saveNowBtn.text
                         color: theme.accentForeground
-                        font.pixelSize: 13
+                        font.pixelSize: 12
                         font.weight: Font.DemiBold
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -127,9 +152,9 @@ Item {
                     background: Rectangle {
                         radius: Math.min(4, theme.radius)
                         color: theme.accent
-                        opacity: expFirstBtn.down ? 0.85 : (expFirstBtn.hovered ? 0.92 : 1.0)
+                        opacity: saveNowBtn.down ? 0.85 : (saveNowBtn.hovered ? 0.92 : 1.0)
                     }
-                    onClicked: dialog.exportRequested()
+                    onClicked: dialog.saveRequested()
                 }
             }
         }

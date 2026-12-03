@@ -394,11 +394,11 @@ bool exportPdf(const QString &outputPath,
     // Write beside the target and rename atomically so an interrupted export
     // never leaves a half-written PDF behind.
     const QString tempPath = parentDir.filePath(
-        "." + targetInfo.fileName() + ".omarchy-preview-" + QUuid::createUuid().toString(QUuid::Id128) + ".tmp");
+        "." + targetInfo.fileName() + ".vivat-preview-" + QUuid::createUuid().toString(QUuid::Id128) + ".tmp");
 
     {
         QPdfWriter writer(tempPath);
-        writer.setCreator("Omarchy Preview");
+        writer.setCreator("Vivat-Preview");
         writer.setTitle(targetInfo.completeBaseName());
         writer.setResolution(300);
 

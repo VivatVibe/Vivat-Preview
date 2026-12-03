@@ -364,5 +364,21 @@
   "Right to Left, Top to Bottom": "Højre mod venstre, top til bund",
   "Cut Guides": "Skærelinjer",
   "Border": "Kant",
-  "Gap": "Afstand"
+  "Gap": "Afstand",
+  "CUPS (lp) is not installed, so Vivat-Preview cannot send jobs to a printer.": "CUPS (lp) er ikke installeret, så Vivat-Preview kan ikke sende til printeren.",
+  "Drop an image, PDF, or .vprev project": "Slip et billede, en PDF eller et .vprev-projekt",
+  "Images, PDFs & Projects": "Billeder, PDF'er og projekter",
+  "Vivat-Preview Projects": "Vivat-Preview-projekter",
+  "Save Project": "Gem projekt",
+  "Save Project (Ctrl+S)": "Gem projekt (Ctrl+S)",
+  "Save as PDF (Ctrl+S)": "Gem som PDF (Ctrl+S)",
+  "Save Image (Ctrl+S)": "Gem billede (Ctrl+S)",
+  "Save Editable Project (.vprev)": "Gem redigerbart projekt (.vprev)",
+  "Save Editable Project (.vprev) (Ctrl+Alt+S)": "Gem redigerbart projekt (.vprev) (Ctrl+Alt+S)",
+  "Save (Image / .vprev / PDF)": "Gem (Billede / .vprev / PDF)",
+  "Save .vprev": "Gem .vprev",
+  "Save .vprev Project…": "Gem .vprev-projekt…",
+  "Saved %1": "Gemte %1",
+  "Saved project %1": "Gemte projekt %1",
+  "You have unsaved edits. Save your file, save an editable .vprev project, or discard your changes?": "Du har ikke-gemte ændringer. Vil du gemme filen, gemme et redigerbart .vprev-projekt eller kassere ændringerne?"
 }

@@ -1,4 +1,4 @@
-// omarchy-preview — Image & PDF preview and effortless printing for Omarchy.
+// vivat-preview — Image, PDF & editable .vprev project preview and effortless printing.
 
 #include <QGuiApplication>
 #include <QIcon>
@@ -24,17 +24,17 @@ int main(int argc, char *argv[]) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
 
     QGuiApplication app(argc, argv);
-    app.setApplicationName("omarchy-preview");
-    app.setApplicationVersion("0.8.0");
+    app.setApplicationName("vivat-preview");
+    app.setApplicationVersion("0.9.0");
 
     QStringList guiFiles;
     if (const auto exitCode = Cli::run(app.arguments(), guiFiles))
         return *exitCode;
 
-    // Matches the window to omarchy-preview.desktop, so the compositor (Wayland app_id)
+    // Matches the window to vivat-preview.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon.
-    app.setDesktopFileName("omarchy-preview");
-    app.setWindowIcon(QIcon::fromTheme("omarchy-preview"));
+    app.setDesktopFileName("vivat-preview");
+    app.setWindowIcon(QIcon::fromTheme("vivat-preview"));
 
     QQuickStyle::setStyle("Material");
 
@@ -49,8 +49,8 @@ int main(int argc, char *argv[]) {
     if (!guiFiles.isEmpty())
         backend.openFiles(guiFiles);
 
-    qmlRegisterType<PrintPreviewItem>("OmarchyPreview", 1, 0, "PrintPreview");
-    qmlRegisterType<MarkupDraftItem>("OmarchyPreview", 1, 0, "MarkupDraft");
+    qmlRegisterType<PrintPreviewItem>("VivatPreview", 1, 0, "PrintPreview");
+    qmlRegisterType<MarkupDraftItem>("VivatPreview", 1, 0, "MarkupDraft");
 
     QQmlApplicationEngine engine;
     engine.addImageProvider("preview", new PreviewImageProvider(&backend));

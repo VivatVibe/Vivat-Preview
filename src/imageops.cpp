@@ -8,7 +8,7 @@
 #include <QImageWriter>
 #include <QObject>
 #include <QPainter>
-#include <QUuid>
+#include <QSaveFile>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -240,26 +240,28 @@ bool exportImageAtomic(const QImage &image,
         toSave = opaque;
     }
 
-    // Write beside target, then rename atomically so originals or prior exports
-    // are never corrupted by a partial write.
-    const QString tempPath = parentDir.filePath(
-        "." + targetInfo.fileName() + ".omarchy-preview-" + QUuid::createUuid().toString(QUuid::Id128) + ".tmp");
-
-    {
-        QImageWriter writer(tempPath, norm.toLatin1());
-        if (formatSupportsQuality(norm))
-            writer.setQuality(std::clamp(quality, 10, 100));
-        if (!writer.write(toSave)) {
-            QFile::remove(tempPath);
-            if (errorMessage)
-                *errorMessage = QObject::tr("Could not export image: %1").arg(writer.errorString());
-            return false;
-        }
+    // Save atomically with QSaveFile (no direct-write fallback) so existing
+    // permissions are preserved and originals are never truncated on failure.
+    QSaveFile out(outputPath);
+    out.setDirectWriteFallback(false);
+    if (!out.open(QIODevice::WriteOnly)) {
+        if (errorMessage)
+            *errorMessage = QObject::tr("Could not save file to %1").arg(outputPath);
+        return false;
     }
 
-    QFile::remove(outputPath);
-    if (!QFile::rename(tempPath, outputPath)) {
-        QFile::remove(tempPath);
+    QImageWriter writer(&out, norm.toLatin1());
+    if (formatSupportsQuality(norm))
+        writer.setQuality(std::clamp(quality, 10, 100));
+    if (!writer.write(toSave)) {
+        out.cancelWriting();
+        if (errorMessage)
+            *errorMessage = QObject::tr("Could not export image: %1").arg(writer.errorString());
+        return false;
+    }
+
+    if (!out.commit()) {
+        out.cancelWriting();
         if (errorMessage)
             *errorMessage = QObject::tr("Could not save file to %1").arg(outputPath);
         return false;

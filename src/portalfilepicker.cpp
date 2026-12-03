@@ -76,7 +76,7 @@ void PortalFilePicker::openImages(const QString &title,
                                   std::function<void(const QString &error)> onError) {
     QList<PortalFilter> filters;
     filters.append({
-        tr("Images & PDFs"),
+        tr("Images, PDFs & Projects"),
         {
             {1, "image/png"},
             {1, "image/jpeg"},
@@ -86,6 +86,15 @@ void PortalFilePicker::openImages(const QString &title,
             {1, "image/tiff"},
             {1, "image/svg+xml"},
             {1, "application/pdf"},
+            {0, "*.vprev"},
+            {1, "application/x-vivat-preview"},
+        }
+    });
+    filters.append({
+        tr("Vivat-Preview Projects"),
+        {
+            {0, "*.vprev"},
+            {1, "application/x-vivat-preview"},
         }
     });
     filters.append({
@@ -126,7 +135,10 @@ void PortalFilePicker::saveFile(const QString &title,
                                 std::function<void(const QString &path)> onSelected,
                                 std::function<void(const QString &error)> onError) {
     QList<PortalFilter> filters;
-    filters.append({filterLabel, {{1, mimeType}}});
+    if (mimeType == "application/x-vivat-preview")
+        filters.append({filterLabel, {{0, "*.vprev"}, {1, mimeType}}});
+    else
+        filters.append({filterLabel, {{1, mimeType}}});
     filters.append({tr("All files"), {{0, "*"}}});
 
     QVariantMap options;
@@ -161,7 +173,7 @@ void PortalFilePicker::startRequest(const QString &method,
         return;
     }
 
-    const QString token = "omarchy_preview_" + QUuid::createUuid().toString(QUuid::Id128);
+    const QString token = "vivat_preview_" + QUuid::createUuid().toString(QUuid::Id128);
     QString senderName = bus.baseService();
     senderName.remove(0, 1); // drop leading ':'
     senderName.replace('.', '_');

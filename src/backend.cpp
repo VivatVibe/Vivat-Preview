@@ -240,6 +240,10 @@ QString Backend::filePath() const {
 }
 
 QString Backend::fileName() const {
+    if (!m_projectPath.isEmpty())
+        return QFileInfo(m_projectPath).fileName();
+    if (m_currentIndex >= 0 && m_currentIndex < m_entries.size() && !m_entries.at(m_currentIndex).displayName.isEmpty())
+        return m_entries.at(m_currentIndex).displayName;
     const QString path = filePath();
     return path.isEmpty() ? QString() : QFileInfo(path).fileName();
 }
@@ -259,7 +263,7 @@ bool Backend::hasDocumentChanges() const {
 }
 
 bool Backend::hasUnsavedEdits() const {
-    return (!m_edit.isIdentity() && m_editVersion != m_exportedEditVersion) || hasDocumentChanges();
+    return !(m_edit == m_savedEdit) || hasDocumentChanges();
 }
 
 QVariantList Backend::fileItems() const {
@@ -270,7 +274,7 @@ QVariantList Backend::fileItems() const {
         QVariantMap row;
         row.insert("index", i);
         row.insert("filePath", e.sourcePath);
-        row.insert("fileName", QFileInfo(e.sourcePath).fileName());
+        row.insert("fileName", e.displayName.isEmpty() ? QFileInfo(e.sourcePath).fileName() : e.displayName);
         row.insert("isPdfPage", e.isPdfPage);
         row.insert("sourcePageIndex", e.sourcePageIndex);
         row.insert("pageNumber", i + 1);
@@ -975,6 +979,9 @@ bool Backend::openFiles(const QStringList &paths) {
         return false;
     }
 
+    if (resolved.size() == 1 && ProjectFile::isProjectFile(resolved.first()))
+        return openProject(resolved.first());
+
     QVector<PageEntry> entries;
     bool pdfMode = false;
     int startIndex = 0;
@@ -988,7 +995,7 @@ bool Backend::openFiles(const QStringList &paths) {
         }
         entries.reserve(pages);
         for (int p = 0; p < pages; ++p)
-            entries.append({true, resolved.first(), p, EditState{}, false});
+            entries.append({true, resolved.first(), p, EditState{}, false, QFileInfo(resolved.first()).fileName(), EditState{}});
         pdfMode = true;
     } else if (resolved.size() == 1) {
         const QFileInfo single(resolved.first());
@@ -1012,7 +1019,7 @@ bool Backend::openFiles(const QStringList &paths) {
 
         entries.reserve(siblings.size());
         for (const QString &sib : siblings)
-            entries.append({false, sib, 0, EditState{}, false});
+            entries.append({false, sib, 0, EditState{}, false, QFileInfo(sib).fileName(), EditState{}});
         startIndex = siblings.indexOf(targetPath);
     } else {
         resolved.removeDuplicates();
@@ -1026,9 +1033,9 @@ bool Backend::openFiles(const QStringList &paths) {
                 }
                 pdfMode = true;
                 for (int i = 0; i < pages; ++i)
-                    entries.append({true, p, i, EditState{}, false});
+                    entries.append({true, p, i, EditState{}, false, QFileInfo(p).fileName(), EditState{}});
             } else {
-                entries.append({false, p, 0, EditState{}, false});
+                entries.append({false, p, 0, EditState{}, false, QFileInfo(p).fileName(), EditState{}});
             }
         }
     }
@@ -1040,6 +1047,8 @@ bool Backend::openFiles(const QStringList &paths) {
     }
 
     cancelActiveSearch();
+    m_projectPath.clear();
+    m_projectWorkspace.reset();
     {
         QMutexLocker lock(&m_thumbMutex);
         m_entries = std::move(entries);
@@ -1308,11 +1317,11 @@ bool Backend::appendFiles(const QStringList &paths) {
                 continue;
             }
             for (int p = 0; p < pages; ++p) {
-                newEntries.append({true, abs, p, EditState{}, false});
+                newEntries.append({true, abs, p, EditState{}, false, QFileInfo(abs).fileName(), EditState{}});
                 ++added;
             }
         } else if (isSupportedImageFile(abs)) {
-            newEntries.append({false, abs, 0, EditState{}, false});
+            newEntries.append({false, abs, 0, EditState{}, false, QFileInfo(abs).fileName(), EditState{}});
             ++added;
         }
     }
@@ -2097,6 +2106,217 @@ void Backend::refreshExportEstimate() {
     emit exportSettingsChanged();
 }
 
+bool Backend::save() {
+    clearMessages();
+    if (!hasImage())
+        return false;
+
+    if (!m_projectPath.isEmpty())
+        return saveProjectTo(m_projectPath);
+
+    if (m_isPdfMode || currentPageIsPdf()) {
+        savePdfDialog();
+        return true;
+    }
+
+    const QString targetPath = filePath();
+    const QString ext = QFileInfo(targetPath).suffix().toLower();
+    static const QStringList writableExts = {"png", "jpg", "jpeg", "webp", "tif", "tiff", "bmp"};
+    if (!writableExts.contains(ext)) {
+        exportImageDialog();
+        return true;
+    }
+
+    commitColorEdit();
+    setEditingAnnotationIndex(-1);
+
+    const QString format = ImageOps::normalizedFormat(ext);
+    const int quality = (format == "jpeg" || format == "webp") ? std::max(m_exportQuality, 90) : m_exportQuality;
+    QString err;
+    if (!ImageOps::exportImageAtomic(m_displayImage, targetPath, format, quality, &err)) {
+        setError(err);
+        return false;
+    }
+
+    m_savedEdit = m_edit;
+    m_exportedEditVersion = m_editVersion;
+    if (m_currentIndex >= 0 && m_currentIndex < m_entries.size()) {
+        QMutexLocker lock(&m_thumbMutex);
+        m_entries[m_currentIndex].edit = m_edit;
+        m_entries[m_currentIndex].savedEdit = m_edit;
+        m_entries[m_currentIndex].dirty = false;
+        m_thumbCache.remove(m_currentIndex);
+    }
+    emit imageChanged();
+    setStatus(tr("Saved %1").arg(QFileInfo(targetPath).fileName()));
+    return true;
+}
+
+void Backend::saveProjectDialog() {
+    if (!hasImage()) {
+        setError(tr("Open an image before saving a project."));
+        return;
+    }
+    if (!m_filePicker) {
+        setError(tr("File picker is unavailable."));
+        return;
+    }
+
+    const QFileInfo refInfo(!m_projectPath.isEmpty() ? m_projectPath : filePath());
+    const QString suggested = refInfo.completeBaseName() + ".vprev";
+    m_filePicker->saveFile(
+        tr("Save Project"),
+        suggested,
+        refInfo.absolutePath(),
+        tr("Vivat-Preview Projects"),
+        QStringLiteral("application/x-vivat-preview"),
+        [this](const QString &path) { saveProjectTo(path); },
+        [this](const QString &error) { setError(error); });
+}
+
+bool Backend::saveProjectTo(const QString &outputPath) {
+    clearMessages();
+    if (!hasImage()) {
+        setError(tr("Open an image before saving a project."));
+        return false;
+    }
+
+    commitColorEdit();
+    setEditingAnnotationIndex(-1);
+    syncCurrentEntryEdits();
+
+    QString finalPath = outputPath;
+    if (!finalPath.endsWith(".vprev", Qt::CaseInsensitive))
+        finalPath += ".vprev";
+
+    ProjectDocument doc;
+    doc.isPdfMode = m_isPdfMode;
+
+    // For a single edited image browsed in a folder of siblings, bundle the active
+    // image (or all dirty/selected images in multi-page/PDF/project mode).
+    const bool bundleAllEntries = m_isPdfMode || !m_projectPath.isEmpty() || hasDocumentChanges();
+    if (bundleAllEntries) {
+        doc.currentIndex = std::max(0, m_currentIndex);
+        doc.pages.reserve(m_entries.size());
+        for (const PageEntry &e : m_entries) {
+            doc.pages.append({e.isPdfPage, e.sourcePath,
+                              e.displayName.isEmpty() ? QFileInfo(e.sourcePath).fileName() : e.displayName,
+                              e.sourcePageIndex, e.edit});
+        }
+    } else if (m_currentIndex >= 0 && m_currentIndex < m_entries.size()) {
+        const PageEntry &e = m_entries.at(m_currentIndex);
+        doc.currentIndex = 0;
+        doc.pages.append({e.isPdfPage, e.sourcePath,
+                          e.displayName.isEmpty() ? QFileInfo(e.sourcePath).fileName() : e.displayName,
+                          e.sourcePageIndex, e.edit});
+    }
+
+    QString err;
+    if (!ProjectFile::save(finalPath, doc, m_displayImage, &err)) {
+        setError(err);
+        return false;
+    }
+
+    // If we saved a single image out of a sibling folder into a project, narrow the
+    // active entry list to that project's pages so subsequent Ctrl+S stays consistent.
+    if (!bundleAllEntries && m_currentIndex >= 0 && m_currentIndex < m_entries.size()) {
+        QMutexLocker lock(&m_thumbMutex);
+        PageEntry only = m_entries.at(m_currentIndex);
+        only.edit = m_edit;
+        only.savedEdit = m_edit;
+        only.dirty = false;
+        m_entries = {only};
+        m_currentIndex = 0;
+        m_thumbCache.clear();
+        m_selectedIndices.clear();
+        ++m_fileListVersion;
+    } else {
+        QMutexLocker lock(&m_thumbMutex);
+        for (auto &e : m_entries) {
+            e.savedEdit = e.edit;
+            e.dirty = false;
+        }
+    }
+
+    m_projectPath = QFileInfo(finalPath).absoluteFilePath();
+    m_savedEdit = m_edit;
+    m_documentDirty = false;
+    m_exportedEditVersion = m_editVersion;
+    emit filesChanged();
+    emit imageChanged();
+    setStatus(tr("Saved project %1").arg(QFileInfo(finalPath).fileName()));
+    return true;
+}
+
+bool Backend::openProject(const QString &projectPath) {
+    clearMessages();
+    const QFileInfo info(projectPath);
+    if (!info.exists() || !info.isFile()) {
+        setError(tr("File not found: %1").arg(projectPath));
+        return false;
+    }
+
+    auto workspace = std::make_unique<QTemporaryDir>();
+    if (!workspace->isValid()) {
+        setError(tr("Could not prepare temporary workspace for project."));
+        return false;
+    }
+
+    ProjectDocument doc;
+    QString err;
+    if (!ProjectFile::load(info.absoluteFilePath(), workspace->path(), doc, &err)) {
+        setError(err);
+        return false;
+    }
+
+    QVector<PageEntry> entries;
+    entries.reserve(doc.pages.size());
+    for (const ProjectPage &p : doc.pages) {
+        entries.append({p.isPdfPage, p.sourcePath, p.sourcePageIndex, p.edit, false, p.originalFileName, p.edit});
+    }
+
+    cancelActiveSearch();
+    {
+        QMutexLocker lock(&m_thumbMutex);
+        m_entries = std::move(entries);
+        m_currentIndex = -1;
+        m_thumbCache.clear();
+    }
+    m_projectWorkspace = std::move(workspace);
+    m_projectPath = info.absoluteFilePath();
+    m_isPdfMode = doc.isPdfMode;
+    m_documentDirty = false;
+    m_selectedIndices.clear();
+    m_batchImageCache.clear();
+    m_pageRangeText.clear();
+    m_searchQuery.clear();
+    m_searchMatches.clear();
+    m_searchCurrentIndex = -1;
+    m_cachedSearchRectsEntry = -1;
+    m_cachedSearchPageMatches.clear();
+    m_pageTextWords.clear();
+    m_pageChars.clear();
+    m_textSelStart = -1;
+    m_textSelEnd = -1;
+    m_selectedText.clear();
+    m_textSelPdfRects.clear();
+    if (m_isPdfMode && m_entries.size() > 1) {
+        m_pageRangeMode = "all";
+        m_multiMode = "selected";
+    } else {
+        m_pageRangeMode = "current";
+        m_multiMode = "repeat";
+    }
+    rebuildOutline();
+    ++m_fileListVersion;
+    emit filesChanged();
+    emit searchChanged();
+    emit textSelectionChanged();
+    emit pdfTextChanged();
+
+    return loadIndex(std::clamp(doc.currentIndex, 0, static_cast<int>(m_entries.size()) - 1));
+}
+
 void Backend::exportImageDialog() {
     if (!hasImage()) {
         setError(tr("Open an image before exporting."));
@@ -2107,9 +2327,9 @@ void Backend::exportImageDialog() {
         return;
     }
 
-    const QFileInfo info(filePath());
+    const QFileInfo info(!m_projectPath.isEmpty() ? m_projectPath : filePath());
     const QString ext = ImageOps::extensionForFormat(m_exportFormat);
-    const QString suffix = isTransformed() ? "-edited" : "-copy";
+    const QString suffix = (!m_projectPath.isEmpty()) ? "" : (isTransformed() ? "-edited" : "-copy");
     const QString suggested = info.completeBaseName() + suffix + "." + ext;
 
     m_filePicker->saveFile(
@@ -2148,8 +2368,10 @@ bool Backend::exportImageTo(const QString &outputPath) {
         ok = PrintRenderer::exportPdf(finalPath, buildPrintPages(true), m_printSettings, &err);
         if (ok) {
             m_documentDirty = false;
-            for (auto &entry : m_entries)
+            for (auto &entry : m_entries) {
+                entry.savedEdit = entry.edit;
                 entry.dirty = false;
+            }
             emit filesChanged();
         }
     } else {
@@ -2161,9 +2383,12 @@ bool Backend::exportImageTo(const QString &outputPath) {
         return false;
     }
 
+    m_savedEdit = m_edit;
     m_exportedEditVersion = m_editVersion;
-    if (m_currentIndex >= 0 && m_currentIndex < m_entries.size())
+    if (m_currentIndex >= 0 && m_currentIndex < m_entries.size()) {
+        m_entries[m_currentIndex].savedEdit = m_edit;
         m_entries[m_currentIndex].dirty = false;
+    }
     emit imageChanged();
     setStatus(tr("Exported %1").arg(QFileInfo(finalPath).fileName()));
     return true;
@@ -2227,7 +2452,7 @@ void Backend::printCurrent() {
         return;
     }
     if (m_lpPath.isEmpty()) {
-        setError(tr("CUPS (lp) is not installed, so Omarchy Preview cannot send jobs to a printer."));
+        setError(tr("CUPS (lp) is not installed, so Vivat-Preview cannot send jobs to a printer."));
         return;
     }
     if (m_selectedPrinter.isEmpty()) {
@@ -2244,7 +2469,7 @@ void Backend::printCurrent() {
     const QVector<QVector<QImage>> pages = buildPrintPages(true);
     const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     const QString tempPdf = QDir(tempDir).filePath(
-        "omarchy-preview-print-" + QUuid::createUuid().toString(QUuid::Id128) + ".pdf");
+        "vivat-preview-print-" + QUuid::createUuid().toString(QUuid::Id128) + ".pdf");
 
     QString exportError;
     if (!PrintRenderer::exportPdf(tempPdf, pages, m_printSettings, &exportError, true)) {
@@ -2272,8 +2497,8 @@ void Backend::savePdfDialog() {
         return;
     }
 
-    const QFileInfo info(filePath());
-    const QString suffix = (m_isPdfMode || hasDocumentChanges()) ? "-edited" : "";
+    const QFileInfo info(!m_projectPath.isEmpty() ? m_projectPath : filePath());
+    const QString suffix = (!m_projectPath.isEmpty()) ? "" : ((m_isPdfMode || hasDocumentChanges()) ? "-edited" : "");
     const QString suggested = info.completeBaseName() + suffix + ".pdf";
     m_filePicker->savePdf(
         tr("Save as PDF"),
@@ -2309,8 +2534,11 @@ bool Backend::savePdfTo(const QString &outputPath) {
 
     PdfDocument::evictCache(finalPath);
     m_documentDirty = false;
-    for (auto &entry : m_entries)
+    for (auto &entry : m_entries) {
+        entry.savedEdit = entry.edit;
         entry.dirty = false;
+    }
+    m_savedEdit = m_edit;
     m_exportedEditVersion = m_editVersion;
     emit filesChanged();
     emit imageChanged();
@@ -2685,7 +2913,8 @@ void Backend::syncCurrentEntryEdits() {
     if (m_currentIndex < 0 || m_currentIndex >= m_entries.size())
         return;
     m_entries[m_currentIndex].edit = m_edit;
-    m_entries[m_currentIndex].dirty = !m_edit.isIdentity() && (m_editVersion != m_exportedEditVersion);
+    m_entries[m_currentIndex].savedEdit = m_savedEdit;
+    m_entries[m_currentIndex].dirty = !(m_edit == m_savedEdit);
     m_thumbCache.remove(m_currentIndex);
 }
 
@@ -2725,6 +2954,7 @@ bool Backend::loadIndex(int index) {
     }
     m_sourceImage = loaded;
     m_edit = entry.edit;
+    m_savedEdit = entry.savedEdit;
     m_colorEditing = false;
     if (m_editingAnnotationIndex >= 0) {
         m_editingAnnotationIndex = -1;
@@ -2768,7 +2998,7 @@ void Backend::applyEditState(const EditState &next, bool recordUndo) {
     if (m_currentIndex >= 0 && m_currentIndex < m_entries.size()) {
         QMutexLocker lock(&m_thumbMutex);
         m_entries[m_currentIndex].edit = m_edit;
-        m_entries[m_currentIndex].dirty = !m_edit.isIdentity();
+        m_entries[m_currentIndex].dirty = !(m_edit == m_savedEdit);
         m_thumbCache.remove(m_currentIndex);
     }
     if (geometryChanged)

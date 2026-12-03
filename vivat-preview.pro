@@ -2,7 +2,8 @@ QT += core gui qml quick quickcontrols2 dbus
 
 CONFIG += c++17 release link_pkgconfig
 PKGCONFIG += poppler-qt6
-TARGET = omarchy-preview
+LIBS += -lz
+TARGET = vivat-preview
 TEMPLATE = app
 
 HEADERS += \
@@ -16,6 +17,7 @@ HEADERS += \
     src/portalfilepicker.h \
     src/presetstore.h \
     src/printrenderer.h \
+    src/projectfile.h \
     src/theme.h \
     src/translator.h
 
@@ -30,6 +32,7 @@ SOURCES += \
     src/portalfilepicker.cpp \
     src/presetstore.cpp \
     src/printrenderer.cpp \
+    src/projectfile.cpp \
     src/theme.cpp \
     src/translator.cpp
 

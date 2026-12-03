@@ -198,6 +198,21 @@ Item {
                 Layout.fillWidth: true
                 spacing: 10
 
+                Text {
+                    text: qsTr("Save .vprev Project…")
+                    color: theme.accent
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            sheet.closeRequested()
+                            backend.saveProjectDialog()
+                        }
+                    }
+                }
+
                 Item { Layout.fillWidth: true }
 
                 Button {

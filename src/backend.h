@@ -5,6 +5,7 @@
 #include "pdfdocument.h"
 #include "presetstore.h"
 #include "printrenderer.h"
+#include "projectfile.h"
 
 #include <QHash>
 #include <QImage>
@@ -15,6 +16,7 @@
 #include <QRectF>
 #include <QSet>
 #include <QStringList>
+#include <QTemporaryDir>
 #include <QUrl>
 #include <QVariantList>
 #include <QVector>
@@ -33,6 +35,8 @@ struct PageEntry {
     int sourcePageIndex = 0; // 0-based page index in sourcePath PDF
     EditState edit;
     bool dirty = false;
+    QString displayName;
+    EditState savedEdit;
 };
 
 class Backend : public QObject {
@@ -49,6 +53,8 @@ class Backend : public QObject {
     Q_PROPERTY(int imageIndex READ imageIndex NOTIFY imageChanged)
     Q_PROPERTY(int imageCount READ imageCount NOTIFY filesChanged)
     Q_PROPERTY(bool isPdfMode READ isPdfMode NOTIFY filesChanged)
+    Q_PROPERTY(bool isProjectMode READ isProjectMode NOTIFY filesChanged)
+    Q_PROPERTY(QString projectPath READ projectPath NOTIFY filesChanged)
     Q_PROPERTY(bool currentPageIsPdf READ currentPageIsPdf NOTIFY imageChanged)
     Q_PROPERTY(bool currentPageHasText READ currentPageHasText NOTIFY pdfTextChanged)
     Q_PROPERTY(bool hasDocumentChanges READ hasDocumentChanges NOTIFY filesChanged)
@@ -185,6 +191,8 @@ public:
     int imageIndex() const { return m_currentIndex; }
     int imageCount() const { return m_entries.size(); }
     bool isPdfMode() const { return m_isPdfMode; }
+    bool isProjectMode() const { return !m_projectPath.isEmpty(); }
+    QString projectPath() const { return m_projectPath; }
     bool currentPageIsPdf() const;
     bool currentPageHasText() const { return !m_pageChars.isEmpty(); }
     bool hasDocumentChanges() const;
@@ -407,6 +415,10 @@ public:
     Q_INVOKABLE void redo();
 
     Q_INVOKABLE void refreshExportEstimate();
+    Q_INVOKABLE bool save();
+    Q_INVOKABLE void saveProjectDialog();
+    Q_INVOKABLE bool saveProjectTo(const QString &outputPath);
+    Q_INVOKABLE bool openProject(const QString &projectPath);
     Q_INVOKABLE void exportImageDialog();
     Q_INVOKABLE bool exportImageTo(const QString &outputPath);
 
@@ -486,6 +498,8 @@ private:
 
     QVector<PageEntry> m_entries;
     bool m_isPdfMode = false;
+    QString m_projectPath;
+    std::unique_ptr<QTemporaryDir> m_projectWorkspace;
     bool m_documentDirty = false;
     QSet<int> m_selectedIndices;
     int m_currentIndex = -1;
@@ -503,6 +517,7 @@ private:
     int m_exportedEditVersion = 0;
 
     EditState m_edit;
+    EditState m_savedEdit;
     EditState m_colorSnapshot;
     bool m_colorEditing = false;
     int m_editingAnnotationIndex = -1;
