@@ -26,6 +26,7 @@ Item {
         { key: "Ctrl+Shift+M / Del", label: qsTr("Merge PDF / Remove Page") },
         { key: "S / Shift+Drag", label: qsTr("Select Region to Crop or Print") },
         { key: "M", label: qsTr("Toggle Markup Toolbar") },
+        { key: "Shift+T", label: qsTr("Add Styled Text") },
         { key: "I", label: qsTr("Toggle Inspector (EXIF / PDF)") },
         { key: "Ctrl+K", label: qsTr("Crop to Selection") },
         { key: "Ctrl+C", label: qsTr("Copy Image or Selection") },

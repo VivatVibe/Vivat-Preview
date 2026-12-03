@@ -1767,16 +1767,127 @@ void Backend::addTextAnnotation(double nx, double ny, const QString &text, const
     ann.text = text.trimmed();
     ann.color = color.isValid() ? color : QColor("#ff453a");
     ann.strokeFactor = Markup::strokeFactorForPreset(strokeSize);
+    ann.fontFamily = Markup::defaultThaiFont();
 
     EditState next = m_edit;
     next.annotations.append(ann);
     applyEditState(next, true);
 }
 
+QVariantList Backend::textAnnotations() const {
+    QVariantList out;
+    for (int i = 0; i < m_edit.annotations.size(); ++i) {
+        const Annotation &ann = m_edit.annotations.at(i);
+        if (ann.tool != "text")
+            continue;
+        QVariantMap item = Markup::textAnnotationToMap(ann);
+        item.insert(QStringLiteral("index"), i);
+        QString preview = ann.text.simplified();
+        if (preview.size() > 26)
+            preview = preview.left(25) + QStringLiteral("…");
+        item.insert(QStringLiteral("preview"), preview);
+        out.append(item);
+    }
+    return out;
+}
+
+int Backend::addRichTextAnnotation(const QVariantMap &props) {
+    if (!hasImage())
+        return -1;
+    const Annotation ann = Markup::textAnnotationFromMap(props);
+    if (ann.text.trimmed().isEmpty())
+        return -1;
+    commitColorEdit();
+    setEditingAnnotationIndex(-1);
+
+    EditState next = m_edit;
+    next.annotations.append(ann);
+    const int insertedIndex = next.annotations.size() - 1;
+    applyEditState(next, true);
+    return insertedIndex;
+}
+
+bool Backend::updateTextAnnotation(int index, const QVariantMap &props) {
+    if (!hasImage() || index < 0 || index >= m_edit.annotations.size())
+        return false;
+    if (m_edit.annotations.at(index).tool != "text")
+        return false;
+    const Annotation ann = Markup::textAnnotationFromMap(props);
+    if (ann.text.trimmed().isEmpty())
+        return deleteAnnotation(index);
+
+    commitColorEdit();
+    const bool wasEditing = (m_editingAnnotationIndex == index);
+    m_editingAnnotationIndex = -1;
+    if (wasEditing)
+        emit editingAnnotationChanged();
+
+    EditState next = m_edit;
+    next.annotations[index] = ann;
+    if (next == m_edit) {
+        rebuildDisplayImageFromPreColor();
+        return true;
+    }
+    applyEditState(next, true);
+    return true;
+}
+
+bool Backend::deleteAnnotation(int index) {
+    if (!hasImage() || index < 0 || index >= m_edit.annotations.size())
+        return false;
+    commitColorEdit();
+    if (m_editingAnnotationIndex >= 0) {
+        m_editingAnnotationIndex = -1;
+        emit editingAnnotationChanged();
+    }
+    EditState next = m_edit;
+    next.annotations.removeAt(index);
+    applyEditState(next, true);
+    return true;
+}
+
+int Backend::hitTestTextAnnotation(double nx, double ny) const {
+    if (!hasImage() || m_edit.annotations.isEmpty())
+        return -1;
+    const QRectF bounds(0.0, 0.0, m_displayImage.width(), m_displayImage.height());
+    const QPointF pt(std::clamp(nx, 0.0, 1.0), std::clamp(ny, 0.0, 1.0));
+    for (int i = m_edit.annotations.size() - 1; i >= 0; --i) {
+        const Annotation &ann = m_edit.annotations.at(i);
+        if (ann.tool == "text" && Markup::hitTestTextAnnotation(bounds, ann, pt))
+            return i;
+    }
+    return -1;
+}
+
+QVariantMap Backend::annotationProperties(int index) const {
+    if (index < 0 || index >= m_edit.annotations.size())
+        return {};
+    const Annotation &ann = m_edit.annotations.at(index);
+    if (ann.tool != "text")
+        return {};
+    QVariantMap m = Markup::textAnnotationToMap(ann);
+    m.insert(QStringLiteral("index"), index);
+    return m;
+}
+
+void Backend::setEditingAnnotationIndex(int index) {
+    const int normalized = (index >= 0 && index < m_edit.annotations.size()) ? index : -1;
+    if (m_editingAnnotationIndex == normalized)
+        return;
+    m_editingAnnotationIndex = normalized;
+    emit editingAnnotationChanged();
+    if (hasImage())
+        rebuildDisplayImageFromPreColor();
+}
+
 void Backend::clearAnnotations() {
     if (!hasImage() || m_edit.annotations.isEmpty())
         return;
     commitColorEdit();
+    if (m_editingAnnotationIndex >= 0) {
+        m_editingAnnotationIndex = -1;
+        emit editingAnnotationChanged();
+    }
     EditState next = m_edit;
     next.annotations.clear();
     applyEditState(next, true);
@@ -1838,6 +1949,7 @@ void Backend::resetTransforms() {
 
 void Backend::undo() {
     commitColorEdit();
+    setEditingAnnotationIndex(-1);
     if (m_undoStack.isEmpty())
         return;
     clearSelection();
@@ -1848,6 +1960,7 @@ void Backend::undo() {
 
 void Backend::redo() {
     commitColorEdit();
+    setEditingAnnotationIndex(-1);
     if (m_redoStack.isEmpty())
         return;
     clearSelection();
@@ -1898,6 +2011,7 @@ bool Backend::exportImageTo(const QString &outputPath) {
     }
 
     commitColorEdit();
+    setEditingAnnotationIndex(-1);
 
     const QString norm = ImageOps::normalizedFormat(m_exportFormat);
     const QString ext = "." + ImageOps::extensionForFormat(norm);
@@ -1938,6 +2052,7 @@ bool Backend::exportImageTo(const QString &outputPath) {
 
 void Backend::preparePrintSheet() {
     commitColorEdit();
+    setEditingAnnotationIndex(-1);
     refreshPrinters();
     if (m_selectedIndices.size() > 1) {
         m_pageRangeMode = "selected";
@@ -2478,6 +2593,10 @@ bool Backend::loadIndex(int index) {
     m_sourceImage = loaded;
     m_edit = entry.edit;
     m_colorEditing = false;
+    if (m_editingAnnotationIndex >= 0) {
+        m_editingAnnotationIndex = -1;
+        emit editingAnnotationChanged();
+    }
     m_undoStack.clear();
     m_redoStack.clear();
     m_editVersion = entry.dirty ? 1 : 0;
@@ -2549,7 +2668,7 @@ void Backend::rebuildDisplayImageFromPreColor() {
                      ? m_preColorImage
                      : ImageOps::applyColorAdjustments(m_preColorImage, m_edit.color);
     if (!m_edit.annotations.isEmpty())
-        img = Markup::compositeAnnotations(img, m_edit.annotations);
+        img = Markup::compositeAnnotations(img, m_edit.annotations, m_editingAnnotationIndex);
     {
         QMutexLocker lock(&m_thumbMutex);
         m_displayImage = img;

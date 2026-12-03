@@ -59,6 +59,10 @@ class Backend : public QObject {
     Q_PROPERTY(bool isTransformed READ isTransformed NOTIFY imageChanged)
     Q_PROPERTY(bool hasUnsavedEdits READ hasUnsavedEdits NOTIFY imageChanged)
     Q_PROPERTY(int annotationCount READ annotationCount NOTIFY imageChanged)
+    Q_PROPERTY(QVariantList availableFonts READ availableFonts CONSTANT)
+    Q_PROPERTY(QString defaultThaiFont READ defaultThaiFont CONSTANT)
+    Q_PROPERTY(int editingAnnotationIndex READ editingAnnotationIndex NOTIFY editingAnnotationChanged)
+    Q_PROPERTY(QVariantList textAnnotations READ textAnnotations NOTIFY imageChanged)
     Q_PROPERTY(QVariantMap metadata READ metadata NOTIFY imageChanged)
     Q_PROPERTY(int rotation READ rotation NOTIFY imageChanged)
 
@@ -182,6 +186,10 @@ public:
     bool isTransformed() const { return !m_edit.isIdentity(); }
     bool hasUnsavedEdits() const;
     int annotationCount() const { return m_edit.annotations.size(); }
+    QVariantList availableFonts() const { return Markup::availableFonts(); }
+    QString defaultThaiFont() const { return Markup::defaultThaiFont(); }
+    int editingAnnotationIndex() const { return m_editingAnnotationIndex; }
+    QVariantList textAnnotations() const;
     QVariantMap metadata() const { return m_metadata; }
     int rotation() const { return m_edit.rotation; }
 
@@ -356,6 +364,12 @@ public:
 
     Q_INVOKABLE void commitDraftAnnotation(QObject *draftItem);
     Q_INVOKABLE void addTextAnnotation(double nx, double ny, const QString &text, const QColor &color, const QString &strokeSize);
+    Q_INVOKABLE int addRichTextAnnotation(const QVariantMap &props);
+    Q_INVOKABLE bool updateTextAnnotation(int index, const QVariantMap &props);
+    Q_INVOKABLE bool deleteAnnotation(int index);
+    Q_INVOKABLE int hitTestTextAnnotation(double nx, double ny) const;
+    Q_INVOKABLE QVariantMap annotationProperties(int index) const;
+    Q_INVOKABLE void setEditingAnnotationIndex(int index);
     Q_INVOKABLE void clearAnnotations();
 
     Q_INVOKABLE void rotateLeft();
@@ -390,6 +404,7 @@ public:
 
 signals:
     void imageChanged();
+    void editingAnnotationChanged();
     void colorChanged();
     void exportSettingsChanged();
     void filesChanged();
@@ -464,6 +479,7 @@ private:
     EditState m_edit;
     EditState m_colorSnapshot;
     bool m_colorEditing = false;
+    int m_editingAnnotationIndex = -1;
     QVector<EditState> m_undoStack;
     QVector<EditState> m_redoStack;
 

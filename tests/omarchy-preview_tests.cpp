@@ -7,6 +7,10 @@
 #include <QImageReader>
 #include <QPainter>
 #include <QPdfWriter>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQmlError>
+#include <QQuickStyle>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -626,6 +630,156 @@ private slots:
 
         // Original file on disk remains untouched.
         QCOMPARE(readFile(imgPath), originalBytes);
+    }
+
+    void richThaiTextAnnotationsRenderEditHitTestAndExport() {
+        QTemporaryDir dir;
+        const QString imgPath = makeImage(dir.path(), "thai_canvas.png", 900, 600, QColor("#2a4d69"));
+        const QByteArray originalBytes = readFile(imgPath);
+
+        Backend backend(nullptr, "/nonexistent-lpstat", "/nonexistent-lp", "/nonexistent-lpoptions", dir.filePath("presets.json"));
+        QVERIFY(backend.openFiles({imgPath}));
+
+        // Thai font discovery finds installed Thai-capable fonts.
+        const QString thaiFont = backend.defaultThaiFont();
+        QVERIFY(!thaiFont.isEmpty());
+        const QVariantList fonts = backend.availableFonts();
+        QVERIFY(!fonts.isEmpty());
+        bool foundThai = false;
+        QString secondThaiFont;
+        for (const QVariant &v : fonts) {
+            const QVariantMap m = v.toMap();
+            if (m.value("supportsThai").toBool()) {
+                foundThai = true;
+                if (secondThaiFont.isEmpty() && m.value("family").toString() != thaiFont)
+                    secondThaiFont = m.value("family").toString();
+            }
+        }
+        QVERIFY(foundThai);
+
+        const QImage cleanImg = backend.displayImage();
+
+        // Place rich multi-line Thai text with stacked vowels & tone marks.
+        const QString thaiText = QString::fromUtf8("สวัสดีประเทศไทย ปิ๊ง กึ๊กกั๊ก\nผู้ใหญ่ น้ำผึ้ง ฎีกา 2026");
+        QVariantMap props;
+        props.insert("x", 0.5);
+        props.insert("y", 0.5);
+        props.insert("text", thaiText);
+        props.insert("fontFamily", thaiFont);
+        props.insert("fontSize", 64);
+        props.insert("bold", true);
+        props.insert("italic", true);
+        props.insert("underline", true);
+        props.insert("strikeout", false);
+        props.insert("align", "center");
+        props.insert("backgroundStyle", "outline");
+        props.insert("color", "#ffd60a");
+        props.insert("autoBackground", false);
+        props.insert("backgroundColor", "#ff101018");
+        props.insert("opacity", 0.95);
+        props.insert("lineHeight", 1.36);
+        props.insert("letterSpacing", 0.0);
+        props.insert("rotation", 0.0);
+
+        const int idx = backend.addRichTextAnnotation(props);
+        QCOMPARE(idx, 0);
+        QCOMPARE(backend.annotationCount(), 1);
+        QCOMPARE(backend.textAnnotations().size(), 1);
+        const QImage outlineImg = backend.displayImage();
+        QVERIFY(outlineImg != cleanImg);
+
+        // Hit-test finds the placed Thai text annotation at its center.
+        QCOMPARE(backend.hitTestTextAnnotation(0.5, 0.5), 0);
+        QCOMPARE(backend.hitTestTextAnnotation(0.02, 0.02), -1);
+
+        // Properties round-trip faithfully including Thai UTF-8 combining marks.
+        const QVariantMap roundTrip = backend.annotationProperties(0);
+        QCOMPARE(roundTrip.value("text").toString(), thaiText);
+        QCOMPARE(roundTrip.value("fontFamily").toString(), thaiFont);
+        QCOMPARE(roundTrip.value("fontSize").toInt(), 64);
+        QCOMPARE(roundTrip.value("bold").toBool(), true);
+        QCOMPARE(roundTrip.value("italic").toBool(), true);
+        QCOMPARE(roundTrip.value("underline").toBool(), true);
+        QCOMPARE(roundTrip.value("align").toString(), QString("center"));
+        QCOMPARE(roundTrip.value("backgroundStyle").toString(), QString("outline"));
+
+        // While live-editing index 0, displayImage skips baking index 0 so MarkupDraft
+        // renders without ghosting.
+        backend.setEditingAnnotationIndex(0);
+        QCOMPARE(backend.editingAnnotationIndex(), 0);
+        QCOMPARE(backend.displayImage(), cleanImg);
+        backend.setEditingAnnotationIndex(-1);
+        QCOMPARE(backend.displayImage(), outlineImg);
+
+        // Update style to rotated pill with shadow/box/none variations & different font.
+        props.insert("backgroundStyle", "pill");
+        props.insert("rotation", -12.0);
+        props.insert("strikeout", true);
+        if (!secondThaiFont.isEmpty())
+            props.insert("fontFamily", secondThaiFont);
+        QVERIFY(backend.updateTextAnnotation(0, props));
+        const QImage pillImg = backend.displayImage();
+        QVERIFY(pillImg != outlineImg);
+
+        // Test remaining styles (shadow, box, none) all render cleanly.
+        for (const QString &style : {QString("shadow"), QString("box"), QString("none")}) {
+            props.insert("backgroundStyle", style);
+            QVERIFY(backend.updateTextAnnotation(0, props));
+            QVERIFY(backend.displayImage() != cleanImg);
+        }
+
+        // Export atomically to PNG and verify original is untouched.
+        backend.setExportFormat("png");
+        const QString outPng = dir.filePath("thai_annotated.png");
+        QVERIFY(backend.exportImageTo(outPng));
+        QImage exported(outPng);
+        QVERIFY(!exported.isNull());
+        QCOMPARE(exported.size(), QSize(900, 600));
+        QVERIFY(exported != cleanImg);
+
+        // Delete & Undo restore the annotation.
+        QVERIFY(backend.deleteAnnotation(0));
+        QCOMPARE(backend.annotationCount(), 0);
+        backend.undo();
+        QCOMPARE(backend.annotationCount(), 1);
+        QCOMPARE(readFile(imgPath), originalBytes);
+    }
+
+    void loadsMainWindowInThaiWithoutQmlWarnings() {
+        QTemporaryDir dir;
+        const QString imgPath = makeImage(dir.path(), "preview.png", 640, 420, QColor("#1f2d3d"));
+        const QString langFile = dir.filePath("language");
+        write(langFile, "th\n");
+
+        QQuickStyle::setStyle("Material");
+        Translator translator(langFile, ":/i18n");
+        QCOMPARE(translator.language(), QString("th"));
+        QCOMPARE(translator.translate("", "Add Text", "", -1), QString::fromUtf8("เพิ่มข้อความ"));
+        QCOMPARE(translator.translate("", "Font", "", -1), QString::fromUtf8("ฟอนต์"));
+        QCOMPARE(translator.translate("", "Place Text", "", -1), QString::fromUtf8("วางข้อความ"));
+
+        Theme theme(dir.path(), nullptr, "/nonexistent-hyprctl");
+        Backend backend(nullptr, "/nonexistent-lpstat", "/nonexistent-lp", "/nonexistent-lpoptions", dir.filePath("presets.json"));
+        QVERIFY(backend.openFiles({imgPath}));
+
+        qmlRegisterType<PrintPreviewItem>("OmarchyPreview", 1, 0, "PrintPreview");
+        qmlRegisterType<MarkupDraftItem>("OmarchyPreview", 1, 0, "MarkupDraft");
+
+        QQmlApplicationEngine engine;
+        QList<QQmlError> warnings;
+        QObject::connect(&engine, &QQmlApplicationEngine::warnings, &engine, [&warnings](const QList<QQmlError> &errs) {
+            warnings.append(errs);
+        });
+        engine.addImageProvider("preview", new PreviewImageProvider(&backend));
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.load(QUrl("qrc:/Main.qml"));
+
+        QVERIFY(!engine.rootObjects().isEmpty());
+        for (const QQmlError &w : warnings)
+            qWarning() << "QML warning:" << w.toString();
+        QVERIFY2(warnings.isEmpty(), "Main.qml loaded with QML warnings");
     }
 
     void inspectorReadsMetadataAndJpegExif() {

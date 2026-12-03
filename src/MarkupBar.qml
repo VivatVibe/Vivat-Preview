@@ -11,6 +11,8 @@ Rectangle {
     property color currentColor: "#ff453a"
     property string strokeSize: "m"
     signal closeRequested()
+    signal toolPicked(string toolId)
+    signal colorPicked(color pickedColor)
 
     implicitWidth: row.implicitWidth + 20
     implicitHeight: 42
@@ -70,7 +72,10 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: bar.currentTool = modelData.id
+                    onClicked: {
+                        bar.currentTool = modelData.id
+                        bar.toolPicked(modelData.id)
+                    }
                 }
             }
         }
@@ -94,7 +99,10 @@ Rectangle {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: bar.currentColor = modelData
+                    onClicked: {
+                        bar.currentColor = modelData
+                        bar.colorPicked(modelData)
+                    }
                 }
             }
         }

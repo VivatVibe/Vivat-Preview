@@ -39,7 +39,7 @@ ApplicationWindow {
     property bool showCheckerboard: false
 
     readonly property bool modalOpen: helpVisible || printVisible || resizeVisible || exportVisible || quitConfirmVisible
-    readonly property bool typingText: textCalloutOpen || findBar.inputActiveFocus || printSheet.savingPreset || printSheet.editingCustomPaper || printSheet.editingPageRange || resizeVisible
+    readonly property bool typingText: textCalloutOpen || textSheet.inputActiveFocus || findBar.inputActiveFocus || printSheet.savingPreset || printSheet.editingCustomPaper || printSheet.editingPageRange || resizeVisible
 
     // Viewer zoom/pan state.
     property string zoomMode: "fit"
@@ -139,6 +139,44 @@ ApplicationWindow {
         closeAllModals()
         backend.refreshExportEstimate()
         exportVisible = true
+    }
+
+    function openTextTool(nx, ny) {
+        if (!backend.hasImage)
+            return
+        closeAllModals()
+        colorVisible = false
+        inspectorVisible = false
+        selectMode = false
+        textSelectMode = false
+        markupMode = true
+        markupBar.currentTool = "text"
+
+        let targetX = nx
+        let targetY = ny
+        if (targetX === undefined || targetY === undefined) {
+            if (pointerTracker.hovered &&
+                pointerTracker.point.position.x >= imageFrame.x &&
+                pointerTracker.point.position.x <= imageFrame.x + imageFrame.width &&
+                pointerTracker.point.position.y >= imageFrame.y &&
+                pointerTracker.point.position.y <= imageFrame.y + imageFrame.height) {
+                targetX = Math.max(0.0, Math.min(1.0, (pointerTracker.point.position.x - imageFrame.x) / Math.max(1.0, imageFrame.width)))
+                targetY = Math.max(0.0, Math.min(1.0, (pointerTracker.point.position.y - imageFrame.y) / Math.max(1.0, imageFrame.height)))
+            } else {
+                targetX = 0.5
+                targetY = 0.5
+            }
+        }
+        win.textCalloutNormX = targetX
+        win.textCalloutNormY = targetY
+        win.textCalloutOpen = true
+        textSheet.startNew(targetX, targetY)
+    }
+
+    function closeTextTool() {
+        win.textCalloutOpen = false
+        backend.setEditingAnnotationIndex(-1)
+        markupDraft.clear()
     }
 
     function openFindBar() {
@@ -243,7 +281,7 @@ ApplicationWindow {
         sequence: "Escape"
         context: Qt.ApplicationShortcut
         onActivated: {
-            if (win.textCalloutOpen) win.textCalloutOpen = false
+            if (win.textCalloutOpen) textSheet.cancelEdit()
             else if (printSheet.savingPreset) printSheet.savingPreset = false
             else if (printSheet.editingCustomPaper) printSheet.editingCustomPaper = false
             else if (win.modalOpen) win.closeAllModals()
@@ -251,7 +289,7 @@ ApplicationWindow {
             else if (backend.hasTextSelection) backend.clearTextSelection()
             else if (win.colorVisible) { backend.commitColorEdit(); win.colorVisible = false }
             else if (win.inspectorVisible) win.inspectorVisible = false
-            else if (win.markupMode) { markupDraft.clear(); win.markupMode = false }
+            else if (win.markupMode) { win.closeTextTool(); win.markupMode = false }
             else if (backend.hasSelection) { backend.clearSelection(); win.selectMode = false }
             else if (win.selectMode) win.selectMode = false
             else if (win.textSelectMode) win.textSelectMode = false
@@ -271,13 +309,14 @@ ApplicationWindow {
     Shortcut { sequences: [StandardKey.Save]; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.helpVisible && !win.resizeVisible; onActivated: backend.savePdfDialog() }
     Shortcut { sequences: ["Ctrl+Shift+S", "E"]; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: win.openExportSheet() }
     Shortcut { sequence: "Ctrl+Shift+R"; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: { win.closeAllModals(); win.resizeVisible = true } }
-    Shortcut { sequence: "Ctrl+Shift+C"; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: { win.inspectorVisible = false; win.colorVisible = !win.colorVisible } }
+    Shortcut { sequence: "Ctrl+Shift+C"; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: { win.inspectorVisible = false; win.closeTextTool(); win.colorVisible = !win.colorVisible } }
     Shortcut { sequence: "Ctrl+Shift+M"; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: backend.appendFilesDialog() }
     Shortcut { sequence: "Ctrl+Up"; context: Qt.ApplicationShortcut; enabled: backend.imageCount > 1 && !win.modalOpen && !win.typingText; onActivated: backend.moveCurrentPageUp() }
     Shortcut { sequence: "Ctrl+Down"; context: Qt.ApplicationShortcut; enabled: backend.imageCount > 1 && !win.modalOpen && !win.typingText; onActivated: backend.moveCurrentPageDown() }
     Shortcut { sequence: "Delete"; context: Qt.ApplicationShortcut; enabled: backend.isPdfMode && backend.imageCount > 1 && !win.modalOpen && !win.typingText; onActivated: backend.deleteCurrentPage() }
-    Shortcut { sequence: "M"; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: { win.selectMode = false; win.textSelectMode = false; win.markupMode = !win.markupMode } }
-    Shortcut { sequence: "I"; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: { win.colorVisible = false; win.inspectorVisible = !win.inspectorVisible } }
+    Shortcut { sequence: "M"; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: { win.selectMode = false; win.textSelectMode = false; if (win.markupMode) { win.closeTextTool(); win.markupMode = false } else { win.markupMode = true } } }
+    Shortcut { sequence: "Shift+T"; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: win.openTextTool() }
+    Shortcut { sequence: "I"; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: { win.colorVisible = false; win.closeTextTool(); win.inspectorVisible = !win.inspectorVisible } }
     Shortcut { sequence: "Ctrl+K"; context: Qt.ApplicationShortcut; enabled: backend.hasSelection && !win.modalOpen && !win.typingText; onActivated: { backend.cropToSelection(); win.selectMode = false; win.resetView() } }
     Shortcut { sequences: [StandardKey.Copy]; context: Qt.ApplicationShortcut; enabled: backend.hasImage && !win.modalOpen && !win.typingText; onActivated: backend.copyToClipboard() }
     Shortcut { sequence: "Tab"; context: Qt.ApplicationShortcut; enabled: (backend.imageCount > 1 || backend.isPdfMode) && !win.modalOpen && !win.typingText; onActivated: win.sidebarVisible = !win.sidebarVisible }
@@ -545,6 +584,8 @@ ApplicationWindow {
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton
                             cursorShape: {
+                                if (win.markupMode && markupBar.currentTool === "text")
+                                    return isTextDrag ? Qt.ClosedHandCursor : (win.textCalloutOpen ? Qt.SizeAllCursor : Qt.CrossCursor)
                                 if (win.markupMode || win.selectMode || win.draggingSelection)
                                     return Qt.CrossCursor
                                 if (isTextSelectingDrag || (backend.currentPageIsPdf && (win.textSelectMode || hoveringText)))
@@ -556,6 +597,7 @@ ApplicationWindow {
                             property real lastY: 0
                             property bool isSelectingDrag: false
                             property bool isMarkupDrag: false
+                            property bool isTextDrag: false
                             property bool isTextSelectingDrag: false
                             property bool hoveringText: false
                             property real textStartNormX: 0
@@ -584,6 +626,7 @@ ApplicationWindow {
                                 lastY = mouse.y
                                 isSelectingDrag = false
                                 isMarkupDrag = false
+                                isTextDrag = false
                                 isTextSelectingDrag = false
                                 textMoved = false
 
@@ -591,14 +634,24 @@ ApplicationWindow {
                                     const nx = toImageNormX(mouse.x)
                                     const ny = toImageNormY(mouse.y)
                                     if (markupBar.currentTool === "text") {
-                                        // Place text callout right under the pointer.
-                                        win.textCalloutNormX = nx
-                                        win.textCalloutNormY = ny
-                                        calloutInput.text = ""
-                                        win.textCalloutOpen = true
-                                        calloutInput.forceActiveFocus()
+                                        const hitIdx = backend.hitTestTextAnnotation(nx, ny)
+                                        if (hitIdx >= 0 && (!win.textCalloutOpen || textSheet.editingIndex !== hitIdx)) {
+                                            win.colorVisible = false
+                                            win.inspectorVisible = false
+                                            win.textCalloutOpen = true
+                                            textSheet.loadExisting(hitIdx)
+                                            isTextDrag = true
+                                        } else if (win.textCalloutOpen) {
+                                            win.textCalloutNormX = nx
+                                            win.textCalloutNormY = ny
+                                            textSheet.updatePosition(nx, ny)
+                                            isTextDrag = true
+                                        } else {
+                                            win.openTextTool(nx, ny)
+                                            isTextDrag = true
+                                        }
                                     } else {
-                                        win.textCalloutOpen = false
+                                        win.closeTextTool()
                                         isMarkupDrag = true
                                         markupDraft.beginStroke(nx, ny)
                                     }
@@ -652,7 +705,13 @@ ApplicationWindow {
                                     }
                                     return
                                 }
-                                if (isMarkupDrag) {
+                                if (isTextDrag) {
+                                    const nx = toImageNormX(mouse.x)
+                                    const ny = toImageNormY(mouse.y)
+                                    win.textCalloutNormX = nx
+                                    win.textCalloutNormY = ny
+                                    textSheet.updatePosition(nx, ny)
+                                } else if (isMarkupDrag) {
                                     markupDraft.updateStroke(toImageNormX(mouse.x), toImageNormY(mouse.y))
                                 } else if (isSelectingDrag) {
                                     let nx = toImageNormX(mouse.x)
@@ -682,7 +741,9 @@ ApplicationWindow {
                             }
 
                             onReleased: {
-                                if (isMarkupDrag) {
+                                if (isTextDrag) {
+                                    isTextDrag = false
+                                } else if (isMarkupDrag) {
                                     isMarkupDrag = false
                                     backend.commitDraftAnnotation(markupDraft)
                                 } else if (isSelectingDrag) {
@@ -721,7 +782,7 @@ ApplicationWindow {
                             }
                         }
 
-                        // Live C++ draft overlay while drawing annotations.
+                        // Live C++ draft overlay while drawing annotations or composing text.
                         MarkupDraft {
                             id: markupDraft
                             x: imageFrame.x
@@ -731,61 +792,26 @@ ApplicationWindow {
                             tool: markupBar.currentTool
                             color: markupBar.currentColor
                             strokeSize: markupBar.strokeSize
+                            guideColor: theme.accent
                         }
 
-                        // Inline text callout box placed right where the user clicked.
-                        Rectangle {
-                            visible: win.textCalloutOpen
-                            x: Math.max(12, Math.min(canvasArea.width - width - 12, imageFrame.x + win.textCalloutNormX * imageFrame.width - 20))
-                            y: Math.max(60, Math.min(canvasArea.height - height - 16, imageFrame.y + win.textCalloutNormY * imageFrame.height - 18))
-                            width: 240
-                            height: 36
-                            radius: Math.min(4, theme.radius)
-                            color: "#f016161d"
-                            border.color: theme.accent
-                            border.width: 2
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 6
-                                spacing: 6
-
-                                TextInput {
-                                    id: calloutInput
-                                    Layout.fillWidth: true
-                                    color: "#f4f4f6"
-                                    font.pixelSize: 13
-                                    clip: true
-                                    onAccepted: {
-                                        if (text.trim().length > 0)
-                                            backend.addTextAnnotation(win.textCalloutNormX, win.textCalloutNormY, text, markupBar.currentColor, markupBar.strokeSize)
-                                        win.textCalloutOpen = false
-                                    }
-                                    Text {
-                                        anchors.fill: parent
-                                        verticalAlignment: Text.AlignVCenter
-                                        visible: !calloutInput.text
-                                        text: qsTr("Type annotation…")
-                                        color: "#7a7a88"
-                                        font.pixelSize: 12
-                                    }
-                                }
-
-                                Text {
-                                    text: "↵"
-                                    color: theme.accent
-                                    font.pixelSize: 14
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (calloutInput.text.trim().length > 0)
-                                                backend.addTextAnnotation(win.textCalloutNormX, win.textCalloutNormY, calloutInput.text, markupBar.currentColor, markupBar.strokeSize)
-                                            win.textCalloutOpen = false
-                                        }
-                                    }
-                                }
+                        // Floating Rich Text & Thai Typography HUD docked on right edge.
+                        TextSheet {
+                            id: textSheet
+                            visible: win.textCalloutOpen && backend.hasImage && !win.modalOpen
+                            anchors.top: parent.top
+                            anchors.topMargin: (win.markupMode ? 64 : 14) + (win.findVisible ? 50 : 0)
+                            anchors.right: parent.right
+                            anchors.rightMargin: 14
+                            onDraftUpdated: function(props) {
+                                markupDraft.setTextDraft(props.x, props.y, props)
+                            }
+                            onCommitted: {
+                                win.textCalloutOpen = false
+                                markupDraft.clear()
+                            }
+                            onCloseRequested: {
+                                win.closeTextTool()
                             }
                         }
 
@@ -796,9 +822,20 @@ ApplicationWindow {
                             anchors.top: parent.top
                             anchors.topMargin: 12
                             anchors.horizontalCenter: parent.horizontalCenter
+                            onToolPicked: function(toolId) {
+                                if (toolId === "text") {
+                                    if (!win.textCalloutOpen)
+                                        win.openTextTool(0.5, 0.5)
+                                } else {
+                                    win.closeTextTool()
+                                }
+                            }
+                            onColorPicked: function(pickedColor) {
+                                if (win.textCalloutOpen)
+                                    textSheet.textColor = pickedColor
+                            }
                             onCloseRequested: {
-                                win.textCalloutOpen = false
-                                markupDraft.clear()
+                                win.closeTextTool()
                                 win.markupMode = false
                             }
                         }
@@ -1349,7 +1386,34 @@ ApplicationWindow {
                             Material.accent: theme.accent
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Markup Toolbar (M)")
-                            onClicked: { win.selectMode = false; win.textSelectMode = false; win.markupMode = !win.markupMode }
+                            onClicked: {
+                                win.selectMode = false
+                                win.textSelectMode = false
+                                if (win.markupMode) {
+                                    win.closeTextTool()
+                                    win.markupMode = false
+                                } else {
+                                    win.markupMode = true
+                                }
+                            }
+                        }
+
+                        ToolButton {
+                            Material.roundedScale: Math.min(4, theme.radius)
+                            implicitWidth: 34; implicitHeight: 34
+                            text: "T"
+                            font.pixelSize: 14
+                            font.weight: Font.Bold
+                            highlighted: win.textCalloutOpen
+                            Material.accent: theme.accent
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Add Styled Text (Shift+T)")
+                            onClicked: {
+                                if (win.textCalloutOpen)
+                                    textSheet.cancelEdit()
+                                else
+                                    win.openTextTool(0.5, 0.5)
+                            }
                         }
 
                         ToolButton {
@@ -1371,7 +1435,7 @@ ApplicationWindow {
                             Material.accent: theme.accent
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Adjust Color (Ctrl+Shift+C)")
-                            onClicked: { win.inspectorVisible = false; win.colorVisible = !win.colorVisible }
+                            onClicked: { win.inspectorVisible = false; win.closeTextTool(); win.colorVisible = !win.colorVisible }
                         }
 
                         ToolButton {
@@ -1383,7 +1447,7 @@ ApplicationWindow {
                             Material.accent: theme.accent
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Inspector (I)")
-                            onClicked: { win.colorVisible = false; win.inspectorVisible = !win.inspectorVisible }
+                            onClicked: { win.colorVisible = false; win.closeTextTool(); win.inspectorVisible = !win.inspectorVisible }
                         }
 
                         ToolButton {
@@ -1419,7 +1483,9 @@ ApplicationWindow {
                         Button {
                             Material.roundedScale: Math.min(4, theme.radius)
                             flat: true
-                            implicitWidth: 56
+                            implicitWidth: 54
+                            leftPadding: 6
+                            rightPadding: 6
                             text: {
                                 void translator.language
                                 const pct = Math.round(win.effectiveScale * 100)
