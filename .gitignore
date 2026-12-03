@@ -1,4 +1,5 @@
 /build/
 /pkgbuild/pkg/
 /pkgbuild/src/
+/pkgbuild/SHA256SUMS.txt
 *.pkg.tar.*

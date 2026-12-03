@@ -102,11 +102,15 @@ void writeU32(QByteArray &buf, quint32 v) {
 }
 
 quint16 readU16(const QByteArray &buf, int offset) {
+    if (offset < 0 || offset + 2 > buf.size())
+        return 0;
     const auto *p = reinterpret_cast<const unsigned char *>(buf.constData() + offset);
     return static_cast<quint16>(p[0] | (static_cast<quint16>(p[1]) << 8));
 }
 
 quint32 readU32(const QByteArray &buf, int offset) {
+    if (offset < 0 || offset + 4 > buf.size())
+        return 0;
     const auto *p = reinterpret_cast<const unsigned char *>(buf.constData() + offset);
     return static_cast<quint32>(p[0]) |
            (static_cast<quint32>(p[1]) << 8) |
