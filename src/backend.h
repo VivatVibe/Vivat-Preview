@@ -126,6 +126,15 @@ class Backend : public QObject {
     Q_PROPERTY(QString marginMode READ marginMode WRITE setMarginMode NOTIFY printSettingsChanged)
     Q_PROPERTY(bool grayscale READ grayscale WRITE setGrayscale NOTIFY printSettingsChanged)
     Q_PROPERTY(int perPage READ perPage WRITE setPerPage NOTIFY printSettingsChanged)
+    Q_PROPERTY(bool customGrid READ customGrid WRITE setCustomGrid NOTIFY printSettingsChanged)
+    Q_PROPERTY(int gridCols READ gridCols WRITE setGridCols NOTIFY printSettingsChanged)
+    Q_PROPERTY(int gridRows READ gridRows WRITE setGridRows NOTIFY printSettingsChanged)
+    Q_PROPERTY(int effectiveCols READ effectiveCols NOTIFY printSettingsChanged)
+    Q_PROPERTY(int effectiveRows READ effectiveRows NOTIFY printSettingsChanged)
+    Q_PROPERTY(int effectivePerPage READ effectivePerPage NOTIFY printSettingsChanged)
+    Q_PROPERTY(QString gridOrder READ gridOrder WRITE setGridOrder NOTIFY printSettingsChanged)
+    Q_PROPERTY(double cellGapMm READ cellGapMm WRITE setCellGapMm NOTIFY printSettingsChanged)
+    Q_PROPERTY(bool cellBorder READ cellBorder WRITE setCellBorder NOTIFY printSettingsChanged)
     Q_PROPERTY(QString multiMode READ multiMode WRITE setMultiMode NOTIFY printSettingsChanged)
     Q_PROPERTY(QString pageRangeMode READ pageRangeMode WRITE setPageRangeMode NOTIFY printSettingsChanged)
     Q_PROPERTY(QString pageRangeText READ pageRangeText WRITE setPageRangeText NOTIFY printSettingsChanged)
@@ -271,6 +280,23 @@ public:
     void setGrayscale(bool enabled);
     int perPage() const { return m_printSettings.perPage; }
     void setPerPage(int count);
+    bool customGrid() const { return m_printSettings.customGrid; }
+    void setCustomGrid(bool enabled);
+    int gridCols() const { return m_printSettings.gridCols; }
+    void setGridCols(int cols);
+    int gridRows() const { return m_printSettings.gridRows; }
+    void setGridRows(int rows);
+    int effectiveCols() const;
+    int effectiveRows() const;
+    int effectivePerPage() const { return PrintRenderer::effectivePerPage(m_printSettings); }
+    QString gridOrder() const { return m_printSettings.gridOrder; }
+    void setGridOrder(const QString &order);
+    double cellGapMm() const { return m_printSettings.cellGapMmOverride; }
+    void setCellGapMm(double gapMm);
+    bool cellBorder() const { return m_printSettings.cellBorder; }
+    void setCellBorder(bool enabled);
+    Q_INVOKABLE void applyGridPreset(int cols, int rows);
+    Q_INVOKABLE void swapGridDimensions();
     QString multiMode() const { return m_multiMode; }
     void setMultiMode(const QString &mode);
     QString pageRangeMode() const { return m_pageRangeMode; }

@@ -103,7 +103,13 @@ QJsonObject PresetStore::settingsToJson(const PrintSettings &s, const QString &p
     obj.insert("grayscale", s.grayscale);
     obj.insert("copies", s.copies);
     obj.insert("perPage", s.perPage);
+    obj.insert("customGrid", s.customGrid);
+    obj.insert("gridCols", s.gridCols);
+    obj.insert("gridRows", s.gridRows);
+    obj.insert("gridOrder", s.gridOrder);
+    obj.insert("cellGapMmOverride", s.cellGapMmOverride);
     obj.insert("cutGuides", s.cutGuides);
+    obj.insert("cellBorder", s.cellBorder);
     if (!s.mediaTypeKey.isEmpty() && !s.mediaTypeValue.isEmpty()) {
         obj.insert("mediaTypeKey", s.mediaTypeKey);
         obj.insert("mediaTypeValue", s.mediaTypeValue);
@@ -152,7 +158,15 @@ PrintSettings PresetStore::settingsFromJson(const QJsonObject &obj, QString *pri
     s.grayscale = obj.value("grayscale").toBool(false);
     s.copies = std::clamp(obj.value("copies").toInt(1), 1, 99);
     s.perPage = PrintRenderer::normalizePerPage(obj.value("perPage").toInt(1));
+    s.customGrid = obj.value("customGrid").toBool(false);
+    s.gridCols = std::clamp(obj.value("gridCols").toInt(1), 1, 8);
+    s.gridRows = std::clamp(obj.value("gridRows").toInt(1), 1, 8);
+    const QString order = obj.value("gridOrder").toString("lr-tb");
+    s.gridOrder = (order == "tb-lr" || order == "rl-tb") ? order : QStringLiteral("lr-tb");
+    const double gapOv = obj.value("cellGapMmOverride").toDouble(-1.0);
+    s.cellGapMmOverride = gapOv >= 0.0 ? std::clamp(gapOv, 0.0, 20.0) : -1.0;
     s.cutGuides = obj.value("cutGuides").toBool(false);
+    s.cellBorder = obj.value("cellBorder").toBool(false);
     s.mediaTypeKey = obj.value("mediaTypeKey").toString();
     s.mediaTypeValue = obj.value("mediaTypeValue").toString();
     s.qualityKey = obj.value("qualityKey").toString();

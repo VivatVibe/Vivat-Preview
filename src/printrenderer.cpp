@@ -92,6 +92,12 @@ int normalizePerPage(int perPage) {
     }
 }
 
+int effectivePerPage(const PrintSettings &settings) {
+    if (settings.customGrid)
+        return std::clamp(settings.gridCols, 1, 8) * std::clamp(settings.gridRows, 1, 8);
+    return normalizePerPage(settings.perPage);
+}
+
 double marginMm(const QString &marginMode) {
     if (marginMode == "borderless")
         return 0.0;
@@ -101,9 +107,11 @@ double marginMm(const QString &marginMode) {
 }
 
 double cellGapMm(const PrintSettings &settings) {
-    const int n = normalizePerPage(settings.perPage);
+    const int n = effectivePerPage(settings);
     if (n <= 1)
         return 0.0;
+    if (settings.cellGapMmOverride >= 0.0)
+        return std::clamp(settings.cellGapMmOverride, 0.0, 20.0);
     if (settings.marginMode == "borderless")
         return 0.0;
     if (n >= 12)
@@ -147,7 +155,18 @@ QPair<int, int> gridForPerPage(int perPage, bool landscape) {
     }
 }
 
-QVector<QRectF> computeGridCellRects(const QRectF &printableRect, int cols, int rows, double gapX, double gapY) {
+QPair<int, int> resolveGrid(const PrintSettings &settings, bool landscape) {
+    if (settings.customGrid)
+        return qMakePair(std::clamp(settings.gridCols, 1, 8), std::clamp(settings.gridRows, 1, 8));
+    return gridForPerPage(settings.perPage, landscape);
+}
+
+QVector<QRectF> computeGridCellRects(const QRectF &printableRect,
+                                     int cols,
+                                     int rows,
+                                     double gapX,
+                                     double gapY,
+                                     const QString &order) {
     QVector<QRectF> cells;
     if (printableRect.isEmpty() || cols <= 0 || rows <= 0)
         return cells;
@@ -157,12 +176,27 @@ QVector<QRectF> computeGridCellRects(const QRectF &printableRect, int cols, int 
     const double cellW = std::max(1.0, (printableRect.width() - totalGapX) / cols);
     const double cellH = std::max(1.0, (printableRect.height() - totalGapY) / rows);
 
+    auto cellAt = [&](int c, int r) {
+        const double x = printableRect.x() + c * (cellW + gapX);
+        const double y = printableRect.y() + r * (cellH + gapY);
+        return QRectF(x, y, cellW, cellH);
+    };
+
     cells.reserve(cols * rows);
-    for (int r = 0; r < rows; ++r) {
+    if (order == "tb-lr") {
         for (int c = 0; c < cols; ++c) {
-            const double x = printableRect.x() + c * (cellW + gapX);
-            const double y = printableRect.y() + r * (cellH + gapY);
-            cells.append(QRectF(x, y, cellW, cellH));
+            for (int r = 0; r < rows; ++r)
+                cells.append(cellAt(c, r));
+        }
+    } else if (order == "rl-tb") {
+        for (int r = 0; r < rows; ++r) {
+            for (int c = cols - 1; c >= 0; --c)
+                cells.append(cellAt(c, r));
+        }
+    } else {
+        for (int r = 0; r < rows; ++r) {
+            for (int c = 0; c < cols; ++c)
+                cells.append(cellAt(c, r));
         }
     }
     return cells;
@@ -170,7 +204,7 @@ QVector<QRectF> computeGridCellRects(const QRectF &printableRect, int cols, int 
 
 QVector<QVector<QImage>> paginateImages(const QVector<QImage> &images, int perPage, bool repeatSingle) {
     QVector<QVector<QImage>> pages;
-    const int n = normalizePerPage(perPage);
+    const int n = std::clamp(perPage, 1, 64);
     if (images.isEmpty())
         return pages;
 
@@ -269,8 +303,8 @@ void paintPage(QPainter &painter,
     const double gapY = gMm * pxPerMmY;
 
     const QRectF printableRect = pageRect.adjusted(marginX, marginY, -marginX, -marginY);
-    const auto [cols, rows] = gridForPerPage(settings.perPage, landscape);
-    const QVector<QRectF> cells = computeGridCellRects(printableRect, cols, rows, gapX, gapY);
+    const auto [cols, rows] = resolveGrid(settings, landscape);
+    const QVector<QRectF> cells = computeGridCellRects(printableRect, cols, rows, gapX, gapY, settings.gridOrder);
 
     const int count = std::min(static_cast<int>(slotImages.size()), static_cast<int>(cells.size()));
     for (int i = 0; i < count; ++i) {
@@ -284,6 +318,16 @@ void paintPage(QPainter &painter,
         if (!target.isEmpty())
             painter.drawImage(target, img);
         painter.restore();
+
+        if (settings.cellBorder) {
+            painter.save();
+            QPen borderPen(QColor(80, 80, 92, 165));
+            borderPen.setWidthF(std::max(0.8, pxPerMmX * 0.22));
+            painter.setPen(borderPen);
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRect(cell);
+            painter.restore();
+        }
     }
 
     // Optional cut guides run along cell boundaries so multi-up prints are easy to trim.
@@ -432,7 +476,7 @@ bool exportPdf(const QString &outputPath,
                bool normalizeForPrint) {
     if (transformedImage.isNull())
         return exportPdf(outputPath, QVector<QVector<QImage>>{}, settings, errorMessage, normalizeForPrint);
-    const QVector<QVector<QImage>> pages = paginateImages({transformedImage}, settings.perPage, true);
+    const QVector<QVector<QImage>> pages = paginateImages({transformedImage}, effectivePerPage(settings), true);
     return exportPdf(outputPath, pages, settings, errorMessage, normalizeForPrint);
 }
 

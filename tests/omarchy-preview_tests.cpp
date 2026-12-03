@@ -249,6 +249,59 @@ private slots:
         QCOMPARE(batched.size(), 2);
         QCOMPARE(batched.at(0).size(), 4);
         QCOMPARE(batched.at(1).size(), 1);
+
+        // Custom Rows x Columns grids (e.g. 2x4 = 8, 1x3 = 3), flow orders, gap & persistence.
+        const auto tbCells = PrintRenderer::computeGridCellRects(QRectF(10, 10, 210, 210), 2, 2, 10, 10, "tb-lr");
+        QCOMPARE(tbCells.at(0), QRectF(10, 10, 100, 100));
+        QCOMPARE(tbCells.at(1), QRectF(10, 120, 100, 100));
+        QCOMPARE(tbCells.at(2), QRectF(120, 10, 100, 100));
+
+        const auto rlCells = PrintRenderer::computeGridCellRects(QRectF(10, 10, 210, 210), 2, 2, 10, 10, "rl-tb");
+        QCOMPARE(rlCells.at(0), QRectF(120, 10, 100, 100));
+        QCOMPARE(rlCells.at(1), QRectF(10, 10, 100, 100));
+
+        const auto eightUp = PrintRenderer::paginateImages({a}, 8, true);
+        QCOMPARE(eightUp.size(), 1);
+        QCOMPARE(eightUp.first().size(), 8);
+
+        QTemporaryDir dir;
+        const QString p1 = makeImage(dir.path(), "card.png", 300, 200, Qt::darkCyan);
+        const QString storePath = dir.filePath("grid_presets.json");
+        {
+            Backend b(nullptr, "/nonexistent-lpstat", "/nonexistent-lp", "/nonexistent-lpoptions", storePath);
+            QVERIFY(b.openFiles({p1}));
+            b.applyGridPreset(2, 4);
+            QVERIFY(b.customGrid());
+            QCOMPARE(b.effectiveCols(), 2);
+            QCOMPARE(b.effectiveRows(), 4);
+            QCOMPARE(b.effectivePerPage(), 8);
+            QCOMPARE(b.previewPageImages().size(), 8);
+
+            b.swapGridDimensions();
+            QCOMPARE(b.effectiveCols(), 4);
+            QCOMPARE(b.effectiveRows(), 2);
+            QCOMPARE(b.effectivePerPage(), 8);
+
+            b.setGridOrder("tb-lr");
+            b.setCellGapMm(0.0);
+            b.setCellBorder(true);
+            QCOMPARE(PrintRenderer::cellGapMm(b.printSettings()), 0.0);
+
+            const QString outPdf = dir.filePath("grid_4x2.pdf");
+            QVERIFY(b.savePdfTo(outPdf));
+            QVERIFY(readFile(outPdf).startsWith("%PDF-"));
+        }
+
+        // Reloading from PresetStore restores custom grid, order, gap, and cell border.
+        {
+            Backend b2(nullptr, "/nonexistent-lpstat", "/nonexistent-lp", "/nonexistent-lpoptions", storePath);
+            QVERIFY(b2.customGrid());
+            QCOMPARE(b2.gridCols(), 4);
+            QCOMPARE(b2.gridRows(), 2);
+            QCOMPARE(b2.gridOrder(), QString("tb-lr"));
+            QCOMPARE(b2.cellGapMm(), 0.0);
+            QVERIFY(b2.cellBorder());
+        }
     }
 
     void normalizesLandscapePagesToPhysicalPortraitForPrinting() {

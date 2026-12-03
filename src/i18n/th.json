@@ -351,5 +351,17 @@
   "Coated Paper": "กระดาษเคลือบผิว",
   "T-Shirt Transfer": "กระดาษรีดติดเสื้อ",
   "Envelope (Normal)": "ซองจดหมาย (ปกติ)",
-  "Envelope (High)": "ซองจดหมาย (สูง)"
+  "Envelope (High)": "ซองจดหมาย (สูง)",
+  "%1 × %2 (%3)": "%1 × %2 (%3)",
+  "Rows × Cols": "แถว × คอลัมน์",
+  "Columns": "คอลัมน์",
+  "Rows": "แถว",
+  "Swap Columns & Rows": "สลับคอลัมน์กับแถว",
+  "Order": "ลำดับ",
+  "Left to Right, Top to Bottom": "ซ้ายไปขวา, บนลงล่าง",
+  "Top to Bottom, Left to Right": "บนลงล่าง, ซ้ายไปขวา",
+  "Right to Left, Top to Bottom": "ขวาไปซ้าย, บนลงล่าง",
+  "Cut Guides": "เส้นตัด",
+  "Border": "กรอบช่อง",
+  "Gap": "ระยะห่าง"
 }

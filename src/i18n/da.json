@@ -352,5 +352,17 @@
   "Photo Glossy (Normal)": "Blankt fotopapir (Normal)",
   "Photo Glossy (High)": "Blankt fotopapir (Høj)",
   "Envelope (Normal)": "Konvolut (Normal)",
-  "Envelope (High)": "Konvolut (Høj)"
+  "Envelope (High)": "Konvolut (Høj)",
+  "%1 × %2 (%3)": "%1 × %2 (%3)",
+  "Rows × Cols": "Rækker × Kol.",
+  "Columns": "Kolonner",
+  "Rows": "Rækker",
+  "Swap Columns & Rows": "Byt kolonner og rækker",
+  "Order": "Rækkefølge",
+  "Left to Right, Top to Bottom": "Venstre mod højre, top til bund",
+  "Top to Bottom, Left to Right": "Top til bund, venstre mod højre",
+  "Right to Left, Top to Bottom": "Højre mod venstre, top til bund",
+  "Cut Guides": "Skærelinjer",
+  "Border": "Kant",
+  "Gap": "Afstand"
 }

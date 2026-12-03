@@ -198,5 +198,17 @@
   "Place Text": "Placer le texte",
   "Placed Text": "Textes placés",
   "Add Styled Text": "Ajouter du texte stylisé",
-  "Add Styled Text (Shift+T)": "Ajouter du texte stylisé (Shift+T)"
+  "Add Styled Text (Shift+T)": "Ajouter du texte stylisé (Shift+T)",
+  "%1 × %2 (%3)": "%1 × %2 (%3)",
+  "Rows × Cols": "Lignes × Col.",
+  "Columns": "Colonnes",
+  "Rows": "Lignes",
+  "Swap Columns & Rows": "Inverser colonnes et lignes",
+  "Order": "Ordre",
+  "Left to Right, Top to Bottom": "De gauche à droite, de haut en bas",
+  "Top to Bottom, Left to Right": "De haut en bas, de gauche à droite",
+  "Right to Left, Top to Bottom": "De droite à gauche, de haut en bas",
+  "Cut Guides": "Repères",
+  "Border": "Bordure",
+  "Gap": "Espace"
 }

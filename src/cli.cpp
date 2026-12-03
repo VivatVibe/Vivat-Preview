@@ -792,7 +792,7 @@ std::optional<int> run(const QStringList &arguments, QStringList &guiFiles) {
             }
 
             const bool repeatSingle = images.size() == 1;
-            const QVector<QVector<QImage>> pages = PrintRenderer::paginateImages(images, opts.print.perPage, repeatSingle);
+            const QVector<QVector<QImage>> pages = PrintRenderer::paginateImages(images, PrintRenderer::effectivePerPage(opts.print), repeatSingle);
             QString exportError;
             if (!PrintRenderer::exportPdf(opts.outputPath, pages, opts.print, &exportError)) {
                 printError(exportError, opts.json);
@@ -828,7 +828,7 @@ std::optional<int> run(const QStringList &arguments, QStringList &guiFiles) {
         }
 
         const bool repeatSingle = images.size() == 1;
-        const QVector<QVector<QImage>> pages = PrintRenderer::paginateImages(images, opts.print.perPage, repeatSingle);
+        const QVector<QVector<QImage>> pages = PrintRenderer::paginateImages(images, PrintRenderer::effectivePerPage(opts.print), repeatSingle);
         const QString tempPdf = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
                                     .filePath("omarchy-preview-cli-" + QUuid::createUuid().toString(QUuid::Id128) + ".pdf");
         QString exportError;

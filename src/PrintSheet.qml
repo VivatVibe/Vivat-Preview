@@ -716,7 +716,7 @@ Item {
                                     const allCount = Number(backend.imageCount).toLocaleString(Qt.locale(), 'f', 0)
                                     const opts = [
                                         { value: "all", label: qsTr("All (%1)").arg(allCount) },
-                                        { value: "current", label: backend.perPage > 1 ? qsTr("Repeat") : qsTr("Current") }
+                                        { value: "current", label: backend.effectivePerPage > 1 ? qsTr("Repeat") : qsTr("Current") }
                                     ]
                                     if (backend.selectedCount > 0) {
                                         const selCount = Number(backend.selectedCount).toLocaleString(Qt.locale(), 'f', 0)
@@ -766,13 +766,15 @@ Item {
                             }
                         }
 
-                        // Images per sheet (N-up).
+                        // Pages / Images per sheet (Quick counts + Custom Rows × Columns + Layout options).
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 5
+                            spacing: 6
 
                             RowLayout {
                                 Layout.fillWidth: true
+                                spacing: 8
+
                                 Text {
                                     Layout.fillWidth: true
                                     text: backend.isPdfMode ? qsTr("Pages per Sheet") : qsTr("Images per Sheet")
@@ -781,21 +783,33 @@ Item {
                                     font.weight: Font.Medium
                                 }
 
-                                // Optional dashed cut guides toggle when printing multi-up.
                                 Text {
-                                    visible: backend.perPage > 1
-                                    text: backend.cutGuides ? qsTr("Cut Guides: On") : qsTr("Cut Guides: Off")
-                                    color: backend.cutGuides ? theme.accent : "#8e8e9a"
+                                    visible: backend.effectivePerPage > 1
+                                    text: {
+                                        void translator.language
+                                        const c = Number(backend.effectiveCols).toLocaleString(Qt.locale(), 'f', 0)
+                                        const r = Number(backend.effectiveRows).toLocaleString(Qt.locale(), 'f', 0)
+                                        const tot = Number(backend.effectivePerPage).toLocaleString(Qt.locale(), 'f', 0)
+                                        return qsTr("%1 × %2 (%3)").arg(c).arg(r).arg(tot)
+                                    }
+                                    color: "#9a9aa8"
                                     font.pixelSize: 11
+                                }
+
+                                Text {
+                                    text: backend.customGrid ? qsTr("Presets") : qsTr("Rows × Cols")
+                                    color: theme.accent
+                                    font.pixelSize: 12
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: backend.cutGuides = !backend.cutGuides
+                                        onClicked: backend.customGrid = !backend.customGrid
                                     }
                                 }
                             }
 
                             SegmentBar {
+                                visible: !backend.customGrid
                                 Layout.fillWidth: true
                                 currentValue: String(backend.perPage)
                                 options: [
@@ -808,6 +822,404 @@ Item {
                                     { value: "16", label: "16" }
                                 ]
                                 onSelected: function(val) { backend.perPage = parseInt(val, 10) }
+                            }
+
+                            // Custom Columns × Rows grid configurator with 1-click layouts & swap.
+                            Rectangle {
+                                visible: backend.customGrid
+                                Layout.fillWidth: true
+                                implicitHeight: customGridCol.implicitHeight + 18
+                                radius: Math.min(4, theme.radius)
+                                color: "#131319"
+                                border.color: "#32323d"
+                                border.width: 1
+
+                                ColumnLayout {
+                                    id: customGridCol
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: 9
+                                    spacing: 8
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 6
+
+                                        // Columns stepper.
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 1
+                                            spacing: 3
+
+                                            Text {
+                                                text: qsTr("Columns")
+                                                color: "#9a9aa8"
+                                                font.pixelSize: 10
+                                            }
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                implicitHeight: 30
+                                                radius: Math.min(4, theme.radius)
+                                                color: "#0e0e13"
+                                                border.color: "#2c2c36"
+                                                border.width: 1
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    spacing: 0
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: 30
+                                                        Layout.fillHeight: true
+                                                        radius: Math.min(4, theme.radius)
+                                                        color: colMinusMa.containsMouse && backend.gridCols > 1 ? "#23232b" : "transparent"
+                                                        Text { anchors.centerIn: parent; text: "−"; color: backend.gridCols > 1 ? "#f4f4f6" : "#55555f"; font.pixelSize: 15 }
+                                                        MouseArea {
+                                                            id: colMinusMa
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            enabled: backend.gridCols > 1
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: backend.gridCols = backend.gridCols - 1
+                                                        }
+                                                    }
+
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        text: {
+                                                            void translator.language
+                                                            return Number(backend.gridCols).toLocaleString(Qt.locale(), 'f', 0)
+                                                        }
+                                                        color: "#f4f4f6"
+                                                        font.pixelSize: 13
+                                                        font.weight: Font.DemiBold
+                                                    }
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: 30
+                                                        Layout.fillHeight: true
+                                                        radius: Math.min(4, theme.radius)
+                                                        color: colPlusMa.containsMouse && backend.gridCols < 8 ? "#23232b" : "transparent"
+                                                        Text { anchors.centerIn: parent; text: "+"; color: backend.gridCols < 8 ? "#f4f4f6" : "#55555f"; font.pixelSize: 15 }
+                                                        MouseArea {
+                                                            id: colPlusMa
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            enabled: backend.gridCols < 8
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: backend.gridCols = backend.gridCols + 1
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Swap Columns <-> Rows button.
+                                        Rectangle {
+                                            Layout.alignment: Qt.AlignBottom
+                                            implicitWidth: 30
+                                            implicitHeight: 30
+                                            radius: Math.min(4, theme.radius)
+                                            color: swapGridMa.containsMouse ? "#262632" : "#181822"
+                                            border.color: "#32323e"
+                                            border.width: 1
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "⇄"
+                                                color: theme.accent
+                                                font.pixelSize: 14
+                                            }
+
+                                            ToolTip.visible: swapGridMa.containsMouse
+                                            ToolTip.text: qsTr("Swap Columns & Rows")
+
+                                            MouseArea {
+                                                id: swapGridMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: backend.swapGridDimensions()
+                                            }
+                                        }
+
+                                        // Rows stepper.
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 1
+                                            spacing: 3
+
+                                            Text {
+                                                text: qsTr("Rows")
+                                                color: "#9a9aa8"
+                                                font.pixelSize: 10
+                                            }
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                implicitHeight: 30
+                                                radius: Math.min(4, theme.radius)
+                                                color: "#0e0e13"
+                                                border.color: "#2c2c36"
+                                                border.width: 1
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    spacing: 0
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: 30
+                                                        Layout.fillHeight: true
+                                                        radius: Math.min(4, theme.radius)
+                                                        color: rowMinusMa.containsMouse && backend.gridRows > 1 ? "#23232b" : "transparent"
+                                                        Text { anchors.centerIn: parent; text: "−"; color: backend.gridRows > 1 ? "#f4f4f6" : "#55555f"; font.pixelSize: 15 }
+                                                        MouseArea {
+                                                            id: rowMinusMa
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            enabled: backend.gridRows > 1
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: backend.gridRows = backend.gridRows - 1
+                                                        }
+                                                    }
+
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        text: {
+                                                            void translator.language
+                                                            return Number(backend.gridRows).toLocaleString(Qt.locale(), 'f', 0)
+                                                        }
+                                                        color: "#f4f4f6"
+                                                        font.pixelSize: 13
+                                                        font.weight: Font.DemiBold
+                                                    }
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: 30
+                                                        Layout.fillHeight: true
+                                                        radius: Math.min(4, theme.radius)
+                                                        color: rowPlusMa.containsMouse && backend.gridRows < 8 ? "#23232b" : "transparent"
+                                                        Text { anchors.centerIn: parent; text: "+"; color: backend.gridRows < 8 ? "#f4f4f6" : "#55555f"; font.pixelSize: 15 }
+                                                        MouseArea {
+                                                            id: rowPlusMa
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            enabled: backend.gridRows < 8
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: backend.gridRows = backend.gridRows + 1
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Common multi-layout grid presets (Columns × Rows).
+                                    Flow {
+                                        Layout.fillWidth: true
+                                        spacing: 4
+
+                                        Repeater {
+                                            model: [
+                                                { c: 1, r: 2 }, { c: 2, r: 1 },
+                                                { c: 1, r: 3 }, { c: 3, r: 1 },
+                                                { c: 2, r: 2 }, { c: 2, r: 3 },
+                                                { c: 3, r: 2 }, { c: 2, r: 4 },
+                                                { c: 4, r: 2 }, { c: 3, r: 3 },
+                                                { c: 3, r: 4 }, { c: 4, r: 4 }
+                                            ]
+
+                                            Rectangle {
+                                                required property var modelData
+                                                readonly property bool active: backend.gridCols === modelData.c && backend.gridRows === modelData.r
+                                                implicitWidth: 48
+                                                implicitHeight: 22
+                                                radius: Math.min(4, theme.radius)
+                                                color: active ? theme.accent : (gpMa.containsMouse ? "#262632" : "#181822")
+                                                border.color: active ? theme.accent : "#30303c"
+                                                border.width: 1
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: modelData.c + "×" + modelData.r
+                                                    color: active ? theme.accentForeground : "#d0d0dc"
+                                                    font.pixelSize: 11
+                                                    font.weight: active ? Font.DemiBold : Font.Normal
+                                                }
+
+                                                MouseArea {
+                                                    id: gpMa
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: backend.applyGridPreset(modelData.c, modelData.r)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Multi-up layout extras (Order, Gap, Cut Guides, Cell Border).
+                            ColumnLayout {
+                                visible: backend.effectivePerPage > 1
+                                Layout.fillWidth: true
+                                spacing: 5
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 4
+
+                                    Text {
+                                        text: qsTr("Order")
+                                        color: "#8e8e9c"
+                                        font.pixelSize: 11
+                                    }
+
+                                    Repeater {
+                                        model: [
+                                            { id: "lr-tb", label: "→↓", tip: qsTr("Left to Right, Top to Bottom") },
+                                            { id: "tb-lr", label: "↓→", tip: qsTr("Top to Bottom, Left to Right") },
+                                            { id: "rl-tb", label: "←↓", tip: qsTr("Right to Left, Top to Bottom") }
+                                        ]
+
+                                        Rectangle {
+                                            required property var modelData
+                                            readonly property bool active: backend.gridOrder === modelData.id
+                                            implicitWidth: 32
+                                            implicitHeight: 22
+                                            radius: Math.min(4, theme.radius)
+                                            color: active ? theme.accent : (ordMa.containsMouse ? "#262632" : "#15151d")
+                                            border.color: active ? theme.accent : "#30303c"
+                                            border.width: 1
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: modelData.label
+                                                color: active ? theme.accentForeground : "#d4d4de"
+                                                font.pixelSize: 11
+                                                font.weight: active ? Font.DemiBold : Font.Normal
+                                            }
+
+                                            ToolTip.visible: ordMa.containsMouse
+                                            ToolTip.text: modelData.tip
+
+                                            MouseArea {
+                                                id: ordMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: backend.gridOrder = modelData.id
+                                            }
+                                        }
+                                    }
+
+                                    Item { Layout.fillWidth: true }
+
+                                    Rectangle {
+                                        implicitWidth: cutLbl.implicitWidth + 12
+                                        implicitHeight: 22
+                                        radius: Math.min(4, theme.radius)
+                                        color: backend.cutGuides ? theme.accent : (cutMa.containsMouse ? "#262632" : "#15151d")
+                                        border.color: backend.cutGuides ? theme.accent : "#30303c"
+                                        border.width: 1
+
+                                        Text {
+                                            id: cutLbl
+                                            anchors.centerIn: parent
+                                            text: qsTr("Cut Guides")
+                                            color: backend.cutGuides ? theme.accentForeground : "#c8c8d4"
+                                            font.pixelSize: 10
+                                            font.weight: backend.cutGuides ? Font.DemiBold : Font.Normal
+                                        }
+
+                                        MouseArea {
+                                            id: cutMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: backend.cutGuides = !backend.cutGuides
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        implicitWidth: brdLbl.implicitWidth + 12
+                                        implicitHeight: 22
+                                        radius: Math.min(4, theme.radius)
+                                        color: backend.cellBorder ? theme.accent : (brdMa.containsMouse ? "#262632" : "#15151d")
+                                        border.color: backend.cellBorder ? theme.accent : "#30303c"
+                                        border.width: 1
+
+                                        Text {
+                                            id: brdLbl
+                                            anchors.centerIn: parent
+                                            text: qsTr("Border")
+                                            color: backend.cellBorder ? theme.accentForeground : "#c8c8d4"
+                                            font.pixelSize: 10
+                                            font.weight: backend.cellBorder ? Font.DemiBold : Font.Normal
+                                        }
+
+                                        MouseArea {
+                                            id: brdMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: backend.cellBorder = !backend.cellBorder
+                                        }
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 4
+
+                                    Text {
+                                        text: qsTr("Gap")
+                                        color: "#8e8e9c"
+                                        font.pixelSize: 11
+                                    }
+
+                                    Repeater {
+                                        model: [
+                                            { val: -1.0, label: qsTr("Auto") },
+                                            { val: 0.0, label: "0 mm" },
+                                            { val: 2.0, label: "2 mm" },
+                                            { val: 4.0, label: "4 mm" },
+                                            { val: 8.0, label: "8 mm" }
+                                        ]
+
+                                        Rectangle {
+                                            required property var modelData
+                                            readonly property bool active: Math.abs(backend.cellGapMm - modelData.val) < 0.05
+                                            Layout.fillWidth: true
+                                            implicitHeight: 22
+                                            radius: Math.min(4, theme.radius)
+                                            color: active ? theme.accent : (gapMa.containsMouse ? "#262632" : "#15151d")
+                                            border.color: active ? theme.accent : "#30303c"
+                                            border.width: 1
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: modelData.label
+                                                color: active ? theme.accentForeground : "#c8c8d4"
+                                                font.pixelSize: 10
+                                                font.weight: active ? Font.DemiBold : Font.Normal
+                                            }
+
+                                            MouseArea {
+                                                id: gapMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: backend.cellGapMm = modelData.val
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 

@@ -203,5 +203,17 @@
   "Place Text": "Text platzieren",
   "Placed Text": "Platzierter Text",
   "Add Styled Text": "Formatierten Text hinzufügen",
-  "Add Styled Text (Shift+T)": "Formatierten Text hinzufügen (Shift+T)"
+  "Add Styled Text (Shift+T)": "Formatierten Text hinzufügen (Shift+T)",
+  "%1 × %2 (%3)": "%1 × %2 (%3)",
+  "Rows × Cols": "Zeilen × Spalten",
+  "Columns": "Spalten",
+  "Rows": "Zeilen",
+  "Swap Columns & Rows": "Spalten & Zeilen tauschen",
+  "Order": "Reihenfolge",
+  "Left to Right, Top to Bottom": "Links nach rechts, oben nach unten",
+  "Top to Bottom, Left to Right": "Oben nach unten, links nach rechts",
+  "Right to Left, Top to Bottom": "Rechts nach links, oben nach unten",
+  "Cut Guides": "Schnittlinien",
+  "Border": "Rahmen",
+  "Gap": "Abstand"
 }

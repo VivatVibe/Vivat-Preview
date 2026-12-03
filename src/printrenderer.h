@@ -30,8 +30,14 @@ struct PrintSettings {
     QString marginMode = "standard"; // standard | narrow | borderless
     bool grayscale = false;
     int copies = 1;
-    int perPage = 1;                 // 1 | 2 | 4 | 6 | 9 | 12 | 16
-    bool cutGuides = false;          // dashed trim guides between cells when perPage > 1
+    int perPage = 1;                 // quick count (1 | 2 | 4 | 6 | 9 | 12 | 16) or cols * rows
+    bool customGrid = false;         // true when user specifies explicit gridCols x gridRows
+    int gridCols = 1;                // 1..8 columns when customGrid is true
+    int gridRows = 1;                // 1..8 rows when customGrid is true
+    QString gridOrder = "lr-tb";     // lr-tb | tb-lr | rl-tb
+    double cellGapMmOverride = -1.0; // -1.0 = automatic; 0..20 mm explicit spacing between cells
+    bool cutGuides = false;          // dashed trim guides between cells when slots > 1
+    bool cellBorder = false;         // subtle hairline border around each printed cell
 
     // Optional CUPS PPD overrides discovered via lpoptions -l.
     QString mediaTypeKey;
@@ -52,12 +58,19 @@ PaperSpec resolvePaperSpec(const PrintSettings &settings);
 bool parseCustomPaperDimensions(const QString &specText, double &widthMm, double &heightMm);
 QList<PaperSpec> allPapers();
 int normalizePerPage(int perPage);
+int effectivePerPage(const PrintSettings &settings);
 double marginMm(const QString &marginMode);
 double cellGapMm(const PrintSettings &settings);
 bool resolveLandscape(const PrintSettings &settings, const QSize &imageSize);
 QSizeF effectivePageSizeMm(const PrintSettings &settings, const QSize &imageSize);
 QPair<int, int> gridForPerPage(int perPage, bool landscape);
-QVector<QRectF> computeGridCellRects(const QRectF &printableRect, int cols, int rows, double gapX, double gapY);
+QPair<int, int> resolveGrid(const PrintSettings &settings, bool landscape);
+QVector<QRectF> computeGridCellRects(const QRectF &printableRect,
+                                     int cols,
+                                     int rows,
+                                     double gapX,
+                                     double gapY,
+                                     const QString &order = "lr-tb");
 QVector<QVector<QImage>> paginateImages(const QVector<QImage> &images, int perPage, bool repeatSingle);
 QImage applyTransforms(const QImage &source, int rotationDegrees, bool flipH, bool flipV, bool grayscale);
 QRectF computeImageTargetRect(const QRectF &printableRect, const QSize &imageSize, const PrintSettings &settings);

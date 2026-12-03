@@ -502,17 +502,17 @@ QVector<QVector<QImage>> Backend::buildPrintPages(bool highRes) const {
                 batch.append(rendered);
         }
         if (!batch.isEmpty())
-            return PrintRenderer::paginateImages(batch, m_printSettings.perPage, false);
+            return PrintRenderer::paginateImages(batch, PrintRenderer::effectivePerPage(m_printSettings), false);
     }
 
-    return PrintRenderer::paginateImages({renderEntryForPrint(m_currentIndex, highRes)}, m_printSettings.perPage, true);
+    return PrintRenderer::paginateImages({renderEntryForPrint(m_currentIndex, highRes)}, PrintRenderer::effectivePerPage(m_printSettings), true);
 }
 
 QVector<QImage> Backend::previewPageImages() const {
     if (!hasImage())
         return {};
 
-    const int n = PrintRenderer::normalizePerPage(m_printSettings.perPage);
+    const int n = PrintRenderer::effectivePerPage(m_printSettings);
     // Only render the 1..perPage entries visible on the active preview sheet
     // instead of rasterizing the entire document.
     if (m_pageRangeMode != "current" && m_entries.size() > 1) {
@@ -548,7 +548,7 @@ QSize Backend::previewReferenceSize() const {
     if (m_pageRangeMode != "current" && m_entries.size() > 1) {
         const QVector<int> indices = activeBatchIndices();
         if (!indices.isEmpty()) {
-            const int n = PrintRenderer::normalizePerPage(m_printSettings.perPage);
+            const int n = PrintRenderer::effectivePerPage(m_printSettings);
             const int totalPages = (static_cast<int>(indices.size()) + n - 1) / n;
             const int pageIdx = std::clamp(m_previewPageIndex, 0, std::max(0, totalPages - 1));
             const int start = pageIdx * n;
@@ -729,9 +729,118 @@ void Backend::setGrayscale(bool enabled) {
 
 void Backend::setPerPage(int count) {
     const int normalized = PrintRenderer::normalizePerPage(count);
-    if (normalized == m_printSettings.perPage)
+    if (!m_printSettings.customGrid && normalized == m_printSettings.perPage)
         return;
+    m_printSettings.customGrid = false;
     m_printSettings.perPage = normalized;
+    const auto [cols, rows] = PrintRenderer::gridForPerPage(normalized, effectiveLandscape());
+    m_printSettings.gridCols = cols;
+    m_printSettings.gridRows = rows;
+    clampPreviewPage();
+    persistLastUsed(true);
+    emit printSettingsChanged();
+}
+
+void Backend::setCustomGrid(bool enabled) {
+    if (enabled == m_printSettings.customGrid)
+        return;
+    if (enabled) {
+        const auto [cols, rows] = PrintRenderer::gridForPerPage(m_printSettings.perPage, effectiveLandscape());
+        m_printSettings.gridCols = std::clamp(cols, 1, 8);
+        m_printSettings.gridRows = std::clamp(rows, 1, 8);
+    }
+    m_printSettings.customGrid = enabled;
+    clampPreviewPage();
+    persistLastUsed(true);
+    emit printSettingsChanged();
+}
+
+void Backend::setGridCols(int cols) {
+    const int clamped = std::clamp(cols, 1, 8);
+    if (m_printSettings.customGrid && clamped == m_printSettings.gridCols)
+        return;
+    if (!m_printSettings.customGrid) {
+        const auto [curC, curR] = PrintRenderer::resolveGrid(m_printSettings, effectiveLandscape());
+        Q_UNUSED(curC);
+        m_printSettings.gridRows = curR;
+        m_printSettings.customGrid = true;
+    }
+    m_printSettings.gridCols = clamped;
+    clampPreviewPage();
+    persistLastUsed(true);
+    emit printSettingsChanged();
+}
+
+void Backend::setGridRows(int rows) {
+    const int clamped = std::clamp(rows, 1, 8);
+    if (m_printSettings.customGrid && clamped == m_printSettings.gridRows)
+        return;
+    if (!m_printSettings.customGrid) {
+        const auto [curC, curR] = PrintRenderer::resolveGrid(m_printSettings, effectiveLandscape());
+        Q_UNUSED(curR);
+        m_printSettings.gridCols = curC;
+        m_printSettings.customGrid = true;
+    }
+    m_printSettings.gridRows = clamped;
+    clampPreviewPage();
+    persistLastUsed(true);
+    emit printSettingsChanged();
+}
+
+int Backend::effectiveCols() const {
+    return PrintRenderer::resolveGrid(m_printSettings, effectiveLandscape()).first;
+}
+
+int Backend::effectiveRows() const {
+    return PrintRenderer::resolveGrid(m_printSettings, effectiveLandscape()).second;
+}
+
+void Backend::setGridOrder(const QString &order) {
+    const QString normalized = (order == "tb-lr" || order == "rl-tb") ? order : QStringLiteral("lr-tb");
+    if (normalized == m_printSettings.gridOrder)
+        return;
+    m_printSettings.gridOrder = normalized;
+    persistLastUsed(true);
+    emit printSettingsChanged();
+}
+
+void Backend::setCellGapMm(double gapMm) {
+    const double normalized = gapMm < 0.0 ? -1.0 : std::clamp(gapMm, 0.0, 20.0);
+    if (std::abs(normalized - m_printSettings.cellGapMmOverride) < 1e-4)
+        return;
+    m_printSettings.cellGapMmOverride = normalized;
+    persistLastUsed(true);
+    emit printSettingsChanged();
+}
+
+void Backend::setCellBorder(bool enabled) {
+    if (enabled == m_printSettings.cellBorder)
+        return;
+    m_printSettings.cellBorder = enabled;
+    persistLastUsed(true);
+    emit printSettingsChanged();
+}
+
+void Backend::applyGridPreset(int cols, int rows) {
+    const int c = std::clamp(cols, 1, 8);
+    const int r = std::clamp(rows, 1, 8);
+    if (m_printSettings.customGrid && m_printSettings.gridCols == c && m_printSettings.gridRows == r)
+        return;
+    m_printSettings.customGrid = true;
+    m_printSettings.gridCols = c;
+    m_printSettings.gridRows = r;
+    clampPreviewPage();
+    persistLastUsed(true);
+    emit printSettingsChanged();
+}
+
+void Backend::swapGridDimensions() {
+    const auto [c, r] = PrintRenderer::resolveGrid(m_printSettings, effectiveLandscape());
+    if (c == r && m_printSettings.customGrid)
+        return;
+    m_printSettings.customGrid = true;
+    m_printSettings.gridCols = r;
+    m_printSettings.gridRows = c;
     clampPreviewPage();
     persistLastUsed(true);
     emit printSettingsChanged();
@@ -814,7 +923,7 @@ int Backend::previewPageCount() const {
         return 0;
     if (m_pageRangeMode != "current" && m_entries.size() > 1) {
         const int itemCount = std::max(1, static_cast<int>(activeBatchIndices().size()));
-        const int n = PrintRenderer::normalizePerPage(m_printSettings.perPage);
+        const int n = PrintRenderer::effectivePerPage(m_printSettings);
         return (itemCount + n - 1) / n;
     }
     return 1;

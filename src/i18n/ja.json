@@ -191,5 +191,17 @@
   "Place Text": "テキストを配置",
   "Placed Text": "配置済みテキスト",
   "Add Styled Text": "書式付きテキストを追加",
-  "Add Styled Text (Shift+T)": "書式付きテキストを追加 (Shift+T)"
+  "Add Styled Text (Shift+T)": "書式付きテキストを追加 (Shift+T)",
+  "%1 × %2 (%3)": "%1 × %2 (%3)",
+  "Rows × Cols": "行 × 列",
+  "Columns": "列",
+  "Rows": "行",
+  "Swap Columns & Rows": "列と行を入れ替え",
+  "Order": "順序",
+  "Left to Right, Top to Bottom": "左から右、上から下",
+  "Top to Bottom, Left to Right": "上から下、左から右",
+  "Right to Left, Top to Bottom": "右から左、上から下",
+  "Cut Guides": "カット線",
+  "Border": "枠線",
+  "Gap": "間隔"
 }
